@@ -1,0 +1,37 @@
+from datetime import datetime, timezone
+from app import db
+
+
+class AlertSeverity:
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class AlertStatus:
+    OPEN = "open"
+    ACKNOWLEDGED = "acknowledged"
+    RESOLVED = "resolved"
+
+
+class Alert(db.Model):
+    __tablename__ = "alerts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(256), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    severity = db.Column(db.String(32), default=AlertSeverity.MEDIUM, nullable=False)
+    status = db.Column(db.String(32), default=AlertStatus.OPEN, nullable=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+    acknowledged_at = db.Column(db.DateTime)
+    resolved_at = db.Column(db.DateTime)
+
+    asset_id = db.Column(db.Integer, db.ForeignKey("assets.id"), nullable=False)
+    acknowledged_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+
+    asset = db.relationship("Asset", back_populates="alerts")
+    acknowledged_by = db.relationship("User", foreign_keys=[acknowledged_by_id])
+
+    def __repr__(self) -> str:
+        return f"<Alert [{self.severity}] {self.title}>"
