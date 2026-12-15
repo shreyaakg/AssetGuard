@@ -1,0 +1,33 @@
+{% extends "shared/base.html" %}
+{% block title %}Alert #{{ alert.id }} — AssetGuard{% endblock %}
+{% block page_title %}Alert #{{ alert.id }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">{{ alert.title }}</span>
+    <div style="display:flex;gap:.5rem;">
+      {% if alert.status == 'open' %}
+      <form method="POST" action="{{ url_for('alerts.acknowledge', alert_id=alert.id) }}" style="display:inline;">
+        <button type="submit" class="btn btn-secondary btn-sm">Acknowledge</button>
+      </form>
+      {% endif %}
+      {% if alert.status != 'resolved' %}
+      <form method="POST" action="{{ url_for('alerts.resolve', alert_id=alert.id) }}" style="display:inline;">
+        <button type="submit" class="btn btn-primary btn-sm">Resolve</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  <p><strong>Asset:</strong> <a href="{{ url_for('assets.detail', asset_id=alert.asset_id) }}">{{ alert.asset.asset_name }}</a></p>
+  <p><strong>Severity:</strong> <span class="badge badge-{{ alert.severity }}">{{ alert.severity }}</span></p>
+  <p><strong>Status:</strong> <span class="badge badge-{{ alert.status }}">{{ alert.status }}</span></p>
+  <p><strong>Message:</strong> {{ alert.message }}</p>
+  <p><strong>Created:</strong> {{ alert.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+  {% if alert.acknowledged_at %}
+  <p><strong>Acknowledged:</strong> {{ alert.acknowledged_at.strftime('%Y-%m-%d %H:%M') }}</p>
+  {% endif %}
+  {% if alert.resolved_at %}
+  <p><strong>Resolved:</strong> {{ alert.resolved_at.strftime('%Y-%m-%d %H:%M') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

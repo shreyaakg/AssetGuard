@@ -16,14 +16,17 @@ class User(UserMixin, db.Model):
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    full_name = db.Column(db.String(128), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(256), nullable=False)
     role = db.Column(db.String(32), nullable=False, default=Role.TECHNICIAN)
-    full_name = db.Column(db.String(128))
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
-    last_login = db.Column(db.DateTime)
+    updated_at = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
 
     # Relationships
     assigned_work_orders = db.relationship(
@@ -32,7 +35,6 @@ class User(UserMixin, db.Model):
     created_work_orders = db.relationship(
         "WorkOrder", foreign_keys="WorkOrder.created_by_id", back_populates="creator"
     )
-
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
 
@@ -42,8 +44,18 @@ class User(UserMixin, db.Model):
     def has_role(self, *roles) -> bool:
         return self.role in roles
 
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "full_name": self.full_name,
+            "email": self.email,
+            "role": self.role,
+            "is_active": self.is_active,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
     def __repr__(self) -> str:
-        return f"<User {self.username} ({self.role})>"
+        return f"<User {self.email} ({self.role})>"
 
 
 @login_manager.user_loader

@@ -1,0 +1,48 @@
+{% extends "shared/base.html" %}
+{% block title %}Work Orders — AssetGuard{% endblock %}
+{% block page_title %}Work Orders{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Work Orders</span>
+    {% if current_user.role in ['admin', 'maintenance_manager'] %}
+    <a href="{{ url_for('work_orders.create') }}" class="btn btn-primary btn-sm">+ New Work Order</a>
+    {% endif %}
+  </div>
+  <form method="GET" style="padding:.75rem 1rem;display:flex;gap:.75rem;align-items:center;">
+    <label>Filter by status:</label>
+    <select name="status" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for k, v in statuses.items() if not k.startswith('_') %}
+      <option value="{{ v }}" {{ 'selected' if v == status_filter }}>{{ v | replace('_',' ') | title }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Title</th><th>Asset</th><th>Priority</th><th>Status</th><th>Assigned To</th><th>Created</th></tr></thead>
+      <tbody>
+        {% for wo in work_orders.items %}
+        <tr>
+          <td><a href="{{ url_for('work_orders.detail', wo_id=wo.id) }}">{{ wo.title }}</a></td>
+          <td>{{ wo.asset.asset_name }}</td>
+          <td><span class="badge badge-{{ wo.priority }}">{{ wo.priority }}</span></td>
+          <td><span class="badge badge-{{ wo.status }}">{{ wo.status | replace('_',' ') }}</span></td>
+          <td>{{ wo.assignee.full_name if wo.assignee else '—' }}</td>
+          <td>{{ wo.created_at.strftime('%Y-%m-%d') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted">No work orders found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if work_orders.pages > 1 %}
+  <div style="padding:.75rem 1rem;">
+    {% if work_orders.has_prev %}<a href="?page={{ work_orders.prev_num }}&status={{ status_filter }}" class="btn btn-secondary btn-sm">← Prev</a>{% endif %}
+    Page {{ work_orders.page }} of {{ work_orders.pages }}
+    {% if work_orders.has_next %}<a href="?page={{ work_orders.next_num }}&status={{ status_filter }}" class="btn btn-secondary btn-sm">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "shared/base.html" %}
+{% block title %}Users — AssetGuard{% endblock %}
+{% block page_title %}User Management{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">All Users</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.full_name }}</td>
+          <td>{{ u.email }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('admin.change_role', user_id=u.id) }}" style="display:inline-flex;gap:.4rem;align-items:center;">
+              <select name="role" class="form-control" style="width:auto;padding:.25rem .5rem;font-size:.8rem;">
+                {% for r in roles %}
+                <option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ r | replace('_',' ') | title }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+            </form>
+          </td>
+          <td>
+            <span class="badge {{ 'badge-operational' if u.is_active else 'badge-offline' }}">
+              {{ 'Active' if u.is_active else 'Inactive' }}
+            </span>
+          </td>
+          <td>{{ u.created_at.strftime('%Y-%m-%d') if u.created_at else '—' }}</td>
+          <td>
+            {% if u.id != current_user.id %}
+            <form method="POST" action="{{ url_for('admin.toggle_active', user_id=u.id) }}" style="display:inline;">
+              <button type="submit" class="btn btn-sm {{ 'btn-danger' if u.is_active else 'btn-success' }}">
+                {{ 'Deactivate' if u.is_active else 'Activate' }}
+              </button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted">No users found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

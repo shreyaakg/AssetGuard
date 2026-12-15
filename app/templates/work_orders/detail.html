@@ -1,0 +1,28 @@
+{% extends "shared/base.html" %}
+{% block title %}Work Order #{{ wo.id }} — AssetGuard{% endblock %}
+{% block page_title %}Work Order #{{ wo.id }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">{{ wo.title }}</span>
+    {% if current_user.role in ['admin', 'maintenance_manager'] %}
+    <a href="{{ url_for('work_orders.edit', wo_id=wo.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+    {% endif %}
+  </div>
+  <p><strong>Asset:</strong> <a href="{{ url_for('assets.detail', asset_id=wo.asset_id) }}">{{ wo.asset.asset_name }}</a></p>
+  <p><strong>Priority:</strong> <span class="badge badge-{{ wo.priority }}">{{ wo.priority }}</span></p>
+  <p><strong>Status:</strong> <span class="badge badge-{{ wo.status }}">{{ wo.status | replace('_',' ') }}</span></p>
+  <p><strong>Assigned To:</strong> {{ wo.assignee.full_name if wo.assignee else '—' }}</p>
+  <p><strong>Created By:</strong> {{ wo.creator.full_name if wo.creator else '—' }}</p>
+  <p><strong>Scheduled:</strong> {{ wo.scheduled_date.strftime('%Y-%m-%d %H:%M') if wo.scheduled_date else '—' }}</p>
+  <p><strong>Completed:</strong> {{ wo.completed_date.strftime('%Y-%m-%d %H:%M') if wo.completed_date else '—' }}</p>
+  <p><strong>Est. Hours:</strong> {{ wo.estimated_hours or '—' }}</p>
+  <p><strong>Actual Hours:</strong> {{ wo.actual_hours or '—' }}</p>
+  {% if wo.description %}
+  <p><strong>Description:</strong><br/>{{ wo.description }}</p>
+  {% endif %}
+  {% if wo.notes %}
+  <p><strong>Notes:</strong><br/>{{ wo.notes }}</p>
+  {% endif %}
+</div>
+{% endblock %}

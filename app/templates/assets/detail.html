@@ -1,0 +1,108 @@
+{% extends "shared/base.html" %}
+{% block title %}{{ asset.asset_name }} — AssetGuard{% endblock %}
+{% block page_title %}{{ asset.asset_name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Asset Details</span>
+    {% if current_user.role in ['admin', 'maintenance_manager'] %}
+    <a href="{{ url_for('assets.edit', asset_id=asset.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+    {% endif %}
+  </div>
+  <p><strong>Code:</strong> {{ asset.asset_code }}</p>
+  <p><strong>Type:</strong> {{ asset.asset_type }}</p>
+  <p><strong>Manufacturer:</strong> {{ asset.manufacturer or '—' }}</p>
+  <p><strong>Model:</strong> {{ asset.model_number or '—' }}</p>
+  <p><strong>Installed:</strong> {{ asset.installation_date or '—' }}</p>
+  <p><strong>Building:</strong> {{ asset.building.building_name if asset.building else '—' }}</p>
+  <p><strong>Status:</strong> <span class="badge badge-{{ asset.operating_status }}">{{ asset.operating_status }}</span></p>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:1.5rem;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Recent Sensor Readings</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Temp</th><th>Vibration</th><th>Pressure</th><th>Current</th></tr></thead>
+        <tbody>
+          {% for r in readings %}
+          <tr>
+            <td>{{ r.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ r.temperature }}</td><td>{{ r.vibration }}</td>
+            <td>{{ r.pressure }}</td><td>{{ r.current }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-muted">No readings.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:.5rem 1rem;">
+      <form method="POST" action="{{ url_for('predictions.run', asset_id=asset.id) }}" style="display:inline;">
+        <button type="submit" class="btn btn-primary btn-sm">Run ML Prediction</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Recent Alerts</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Title</th><th>Severity</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for a in alerts %}
+          <tr>
+            <td><a href="{{ url_for('alerts.detail', alert_id=a.id) }}">{{ a.title }}</a></td>
+            <td><span class="badge badge-{{ a.severity }}">{{ a.severity }}</span></td>
+            <td><span class="badge badge-{{ a.status }}">{{ a.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted">No alerts.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Recent Work Orders</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Title</th><th>Priority</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for wo in work_orders %}
+          <tr>
+            <td><a href="{{ url_for('work_orders.detail', wo_id=wo.id) }}">{{ wo.title }}</a></td>
+            <td><span class="badge badge-{{ wo.priority }}">{{ wo.priority }}</span></td>
+            <td><span class="badge badge-{{ wo.status }}">{{ wo.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted">No work orders.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Recent Predictions</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Type</th><th>Value</th><th>Confidence</th><th>Date</th></tr></thead>
+        <tbody>
+          {% for p in predictions %}
+          <tr>
+            <td>{{ p.prediction_type }}</td>
+            <td>{{ p.predicted_value }}</td>
+            <td>{{ "%.0f%%"|format(p.confidence_score * 100) if p.confidence_score else '—' }}</td>
+            <td>{{ p.predicted_at.strftime('%Y-%m-%d') }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-muted">No predictions.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

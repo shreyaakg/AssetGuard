@@ -1,0 +1,25 @@
+{% extends "shared/base.html" %}
+{% block title %}Add Sensor Reading — AssetGuard{% endblock %}
+{% block page_title %}Add Sensor Reading{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px;">
+  <div class="card-header"><span class="card-title">New Reading</span></div>
+  <form method="POST">
+    <div class="field">
+      <label>Asset *</label>
+      <select name="asset_id" required>
+        <option value="">— Select Asset —</option>
+        {% for a in assets %}
+        <option value="{{ a.id }}">{{ a.asset_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>Temperature (°C)</label><input type="number" step="0.01" name="temperature" /></div>
+    <div class="field"><label>Vibration</label><input type="number" step="0.001" name="vibration" /></div>
+    <div class="field"><label>Pressure</label><input type="number" step="0.01" name="pressure" /></div>
+    <div class="field"><label>Current (A)</label><input type="number" step="0.01" name="current" /></div>
+    <button type="submit" class="btn btn-primary">Record</button>
+    <a href="{{ url_for('sensors.index') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}

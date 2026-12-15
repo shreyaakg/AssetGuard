@@ -1,0 +1,32 @@
+{% extends "shared/base.html" %}
+{% block title %}Buildings — AssetGuard{% endblock %}
+{% block page_title %}Buildings{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">All Buildings</span>
+    {% if current_user.role in ['admin', 'maintenance_manager'] %}
+    <a href="{{ url_for('buildings.create') }}" class="btn btn-primary btn-sm">+ New Building</a>
+    {% endif %}
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Location</th><th>Assets</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for b in buildings %}
+        <tr>
+          <td><a href="{{ url_for('buildings.detail', building_id=b.id) }}">{{ b.building_name }}</a></td>
+          <td>{{ b.location or '—' }}</td>
+          <td>{{ b.assets.count() }}</td>
+          <td>
+            <a href="{{ url_for('buildings.edit', building_id=b.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-muted">No buildings found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

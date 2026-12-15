@@ -1,0 +1,24 @@
+{% extends "shared/base.html" %}
+{% block title %}{{ 'Edit' if building else 'New' }} Building — AssetGuard{% endblock %}
+{% block page_title %}{{ 'Edit' if building else 'New' }} Building{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px;">
+  <div class="card-header"><span class="card-title">Building Details</span></div>
+  <form method="POST">
+    <div class="field">
+      <label>Building Name *</label>
+      <input type="text" name="building_name" required value="{{ building.building_name if building else '' }}" />
+    </div>
+    <div class="field">
+      <label>Location</label>
+      <input type="text" name="location" value="{{ building.location if building else '' }}" />
+    </div>
+    <div class="field">
+      <label>Description</label>
+      <textarea name="description" rows="3">{{ building.description if building else '' }}</textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">{{ 'Update' if building else 'Create' }}</button>
+    <a href="{{ url_for('buildings.index') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "shared/base.html" %}
+{% block title %}Reports — AssetGuard{% endblock %}
+{% block page_title %}Reports{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px;">
+  <div class="card-header">
+    <span class="card-title">Available Reports</span>
+  </div>
+  <table>
+    <thead><tr><th>Report</th><th>Description</th><th></th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Summary Report</strong></td>
+        <td>Asset counts, open alerts, work orders and recent activity.</td>
+        <td><a href="{{ url_for('reports.summary_pdf') }}" class="btn btn-primary btn-sm">⬇ Download PDF</a></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

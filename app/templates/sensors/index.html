@@ -1,0 +1,46 @@
+{% extends "shared/base.html" %}
+{% block title %}Sensor Readings — AssetGuard{% endblock %}
+{% block page_title %}Sensor Readings{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Sensor Readings</span>
+    <a href="{{ url_for('sensors.create') }}" class="btn btn-primary btn-sm">+ Add Reading</a>
+  </div>
+  <form method="GET" style="padding:.75rem 1rem;display:flex;gap:.75rem;align-items:center;">
+    <label>Filter by asset:</label>
+    <select name="asset_id" onchange="this.form.submit()">
+      <option value="">All Assets</option>
+      {% for a in assets %}
+      <option value="{{ a.id }}" {{ 'selected' if a.id == asset_id }}>{{ a.asset_name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Asset</th><th>Timestamp</th><th>Temp (°C)</th><th>Vibration</th><th>Pressure</th><th>Current (A)</th></tr></thead>
+      <tbody>
+        {% for r in readings.items %}
+        <tr>
+          <td><a href="{{ url_for('assets.detail', asset_id=r.asset_id) }}">{{ r.asset.asset_name }}</a></td>
+          <td>{{ r.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ r.temperature }}</td>
+          <td>{{ r.vibration }}</td>
+          <td>{{ r.pressure }}</td>
+          <td>{{ r.current }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted">No readings found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if readings.pages > 1 %}
+  <div style="padding:.75rem 1rem;">
+    {% if readings.has_prev %}<a href="?page={{ readings.prev_num }}&asset_id={{ asset_id or '' }}" class="btn btn-secondary btn-sm">← Prev</a>{% endif %}
+    Page {{ readings.page }} of {{ readings.pages }}
+    {% if readings.has_next %}<a href="?page={{ readings.next_num }}&asset_id={{ asset_id or '' }}" class="btn btn-secondary btn-sm">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "shared/base.html" %}
+{% block title %}{{ 'Edit' if asset else 'New' }} Asset — AssetGuard{% endblock %}
+{% block page_title %}{{ 'Edit' if asset else 'New' }} Asset{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;">
+  <div class="card-header"><span class="card-title">Asset Details</span></div>
+  <form method="POST">
+    <div class="field">
+      <label>Asset Code *</label>
+      <input type="text" name="asset_code" required value="{{ asset.asset_code if asset else '' }}" {{ 'readonly' if asset }} />
+    </div>
+    <div class="field">
+      <label>Asset Name *</label>
+      <input type="text" name="asset_name" required value="{{ asset.asset_name if asset else '' }}" />
+    </div>
+    <div class="field">
+      <label>Type</label>
+      <select name="asset_type">
+        {% for t in types %}
+        <option value="{{ t }}" {{ 'selected' if asset and asset.asset_type == t }}>{{ t | replace('_',' ') | title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Building</label>
+      <select name="building_id">
+        <option value="">— None —</option>
+        {% for b in buildings %}
+        <option value="{{ b.id }}" {{ 'selected' if asset and asset.building_id == b.id }}>{{ b.building_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Manufacturer</label>
+      <input type="text" name="manufacturer" value="{{ asset.manufacturer if asset else '' }}" />
+    </div>
+    <div class="field">
+      <label>Model Number</label>
+      <input type="text" name="model_number" value="{{ asset.model_number if asset else '' }}" />
+    </div>
+    <div class="field">
+      <label>Installation Date</label>
+      <input type="date" name="installation_date" value="{{ asset.installation_date.isoformat() if asset and asset.installation_date else '' }}" />
+    </div>
+    <div class="field">
+      <label>Operating Status</label>
+      <select name="operating_status">
+        {% for s in statuses %}
+        <option value="{{ s }}" {{ 'selected' if asset and asset.operating_status == s }}>{{ s | replace('_',' ') | title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">{{ 'Update' if asset else 'Create' }}</button>
+    <a href="{{ url_for('assets.index') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}

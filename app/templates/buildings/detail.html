@@ -1,0 +1,38 @@
+{% extends "shared/base.html" %}
+{% block title %}{{ building.building_name }} — AssetGuard{% endblock %}
+{% block page_title %}{{ building.building_name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Building Details</span>
+    {% if current_user.role in ['admin', 'maintenance_manager'] %}
+    <a href="{{ url_for('buildings.edit', building_id=building.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+    {% endif %}
+  </div>
+  <p><strong>Location:</strong> {{ building.location or '—' }}</p>
+  <p><strong>Description:</strong> {{ building.description or '—' }}</p>
+</div>
+<div class="card" style="margin-top:1.5rem;">
+  <div class="card-header">
+    <span class="card-title">Assets in this Building</span>
+    <a href="{{ url_for('assets.index') }}" class="btn btn-secondary btn-sm">View all assets</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for a in assets %}
+        <tr>
+          <td>{{ a.asset_code }}</td>
+          <td><a href="{{ url_for('assets.detail', asset_id=a.id) }}">{{ a.asset_name }}</a></td>
+          <td>{{ a.asset_type }}</td>
+          <td><span class="badge badge-{{ a.operating_status }}">{{ a.operating_status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-muted">No assets in this building.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

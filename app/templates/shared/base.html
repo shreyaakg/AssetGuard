@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}AssetGuard{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}" />
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="sidebar-brand" href="{{ url_for('main.dashboard') }}">Asset<span>Guard</span></a>
+
+    <div class="sidebar-section">Overview</div>
+    <nav>
+      <a href="{{ url_for('main.dashboard') }}" class="{{ 'active' if request.endpoint == 'main.dashboard' }}">
+        📊 Dashboard
+      </a>
+    </nav>
+
+    <div class="sidebar-section">Assets</div>
+    <nav>
+      <a href="{{ url_for('buildings.index') }}" class="{{ 'active' if request.blueprint == 'buildings' }}">🏢 Buildings</a>
+      <a href="{{ url_for('assets.index') }}"    class="{{ 'active' if request.blueprint == 'assets' }}">⚙️ Assets</a>
+      <a href="{{ url_for('sensors.index') }}"   class="{{ 'active' if request.blueprint == 'sensors' }}">📡 Sensor Readings</a>
+    </nav>
+
+    <div class="sidebar-section">Maintenance</div>
+    <nav>
+      <a href="{{ url_for('work_orders.index') }}"  class="{{ 'active' if request.blueprint == 'work_orders' }}">🔧 Work Orders</a>
+      <a href="{{ url_for('alerts.index') }}"       class="{{ 'active' if request.blueprint == 'alerts' }}">🔔 Alerts</a>
+      <a href="{{ url_for('predictions.index') }}"  class="{{ 'active' if request.blueprint == 'predictions' }}">🤖 Predictions</a>
+    </nav>
+
+    <div class="sidebar-section">Reports</div>
+    <nav>
+      <a href="{{ url_for('reports.index') }}" class="{{ 'active' if request.blueprint == 'reports' }}">📄 Reports</a>
+    </nav>
+
+    {% if current_user.role == 'admin' %}
+    <div class="sidebar-section">Admin</div>
+    <nav>
+      <a href="{{ url_for('admin.users') }}" class="{{ 'active' if request.blueprint == 'admin' }}">👥 Users</a>
+    </nav>
+    {% endif %}
+
+    <div class="sidebar-footer">
+      Signed in as <strong>{{ current_user.full_name }}</strong><br/>
+      <a href="{{ url_for('auth.logout') }}">Sign out</a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title">{% block page_title %}{% endblock %}</span>
+      <span class="topbar-user">
+        <strong>{{ current_user.full_name }}</strong> &mdash; {{ current_user.role | replace('_', ' ') | title }}
+      </span>
+    </div>
+
+    <div class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>
