@@ -8,6 +8,18 @@ auth_bp = Blueprint("auth", __name__)
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+_ROLE_LABELS = {
+    Role.ADMIN: "Admin",
+    Role.MAINTENANCE_MANAGER: "Maintenance Manager",
+    Role.TECHNICIAN: "Technician",
+}
+
+_ROLE_REDIRECTS = {
+    Role.ADMIN: "main.dashboard",
+    Role.MAINTENANCE_MANAGER: "main.dashboard",
+    Role.TECHNICIAN: "main.dashboard",
+}
+
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
@@ -17,20 +29,34 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        selected_role = request.form.get("role", "")
 
-        if not email or not password:
-            flash("Email and password are required.", "danger")
-            return render_template("auth/login.html")
+        if not email or not password or not selected_role:
+            flash("Email, password and role are required.", "danger")
+            return render_template("auth/login.html", roles=_ROLE_LABELS)
+
+        if selected_role not in Role.ALL:
+            flash("Invalid role selected.", "danger")
+            return render_template("auth/login.html", roles=_ROLE_LABELS)
 
         user = User.query.filter_by(email=email, is_active=True).first()
-        if user and user.check_password(password):
-            login_user(user)
-            next_page = request.args.get("next")
-            return redirect(next_page or url_for("auth.dashboard_redirect"))
+        if not user or not user.check_password(password):
+            flash("Invalid email or password.", "danger")
+            return render_template("auth/login.html", roles=_ROLE_LABELS)
 
-        flash("Invalid email or password.", "danger")
+        if user.role != selected_role:
+            flash(
+                f"This account is not registered as {_ROLE_LABELS[selected_role]}. "
+                f"Please select the correct role.",
+                "danger",
+            )
+            return render_template("auth/login.html", roles=_ROLE_LABELS)
 
-    return render_template("auth/login.html")
+        login_user(user)
+        next_page = request.args.get("next")
+        return redirect(next_page or url_for(_ROLE_REDIRECTS[user.role]))
+
+    return render_template("auth/login.html", roles=_ROLE_LABELS)
 
 
 @auth_bp.route("/register", methods=["GET", "POST"])
@@ -86,5 +112,47 @@ def logout():
 @auth_bp.route("/dashboard")
 @login_required
 def dashboard_redirect():
-    """Redirect to main dashboard."""
     return redirect(url_for("main.dashboard"))
+
+
+@auth_bp.route("/setup-admin", methods=["GET", "POST"])
+def setup_admin():
+    """One-time admin account creation. Disabled once any admin exists."""
+    if User.query.filter_by(role=Role.ADMIN).first():
+        flash("Admin account already exists. Use the normal login.", "info")
+        return redirect(url_for("auth.login"))
+
+    if request.method == "POST":
+        full_name = request.form.get("full_name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
+        setup_key = request.form.get("setup_key", "")
+
+        import os
+        expected_key = os.environ.get("ADMIN_SETUP_KEY", "assetguard-setup")
+
+        error = None
+        if setup_key != expected_key:
+            error = "Invalid setup key."
+        elif not full_name or not email or not password:
+            error = "All fields are required."
+        elif len(password) < 8:
+            error = "Password must be at least 8 characters."
+        elif password != confirm:
+            error = "Passwords do not match."
+        elif User.query.filter_by(email=email).first():
+            error = "Email already in use."
+
+        if error:
+            flash(error, "danger")
+            return render_template("auth/setup_admin.html")
+
+        admin = User(full_name=full_name, email=email, role=Role.ADMIN)
+        admin.set_password(password)
+        db.session.add(admin)
+        db.session.commit()
+        flash("Admin account created. Please sign in.", "success")
+        return redirect(url_for("auth.login"))
+
+    return render_template("auth/setup_admin.html")

@@ -27,8 +27,9 @@
 
     <div class="sidebar-section">Maintenance</div>
     <nav>
-      <a href="{{ url_for('work_orders.index') }}"  class="{{ 'active' if request.blueprint == 'work_orders' }}">🔧 Work Orders</a>
-      <a href="{{ url_for('alerts.index') }}"       class="{{ 'active' if request.blueprint == 'alerts' }}">🔔 Alerts</a>
+      <a href="{{ url_for('work_orders.index') }}"   class="{{ 'active' if request.blueprint == 'work_orders' }}">🔧 Work Orders</a>
+      <a href="{{ url_for('maintenance.index') }}"   class="{{ 'active' if request.blueprint == 'maintenance' }}">🗓 Maintenance</a>
+      <a href="{{ url_for('alerts.index') }}"        class="{{ 'active' if request.blueprint == 'alerts' }}">🔔 Alerts</a>
       <a href="{{ url_for('predictions.index') }}"  class="{{ 'active' if request.blueprint == 'predictions' }}">🤖 Predictions</a>
     </nav>
 

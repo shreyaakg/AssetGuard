@@ -7,6 +7,7 @@ class Building(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     building_name = db.Column(db.String(128), nullable=False)
+    building_code = db.Column(db.String(32), unique=True, nullable=True, index=True)
     location = db.Column(db.String(256))
     description = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
@@ -17,6 +18,7 @@ class Building(db.Model):
         return {
             "id": self.id,
             "building_name": self.building_name,
+            "building_code": self.building_code,
             "location": self.location,
             "description": self.description,
             "created_at": self.created_at.isoformat() if self.created_at else None,

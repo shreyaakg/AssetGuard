@@ -16,19 +16,78 @@
     <div class="stat-label">Open Alerts</div>
     <div class="stat-value">{{ stats.open_alerts }}</div>
   </div>
+  {% if stats.open_work_orders is defined %}
   <div class="stat-card info">
     <div class="stat-label">Open Work Orders</div>
     <div class="stat-value">{{ stats.open_work_orders }}</div>
   </div>
+  {% elif stats.pending_work_orders is defined %}
+  <div class="stat-card info">
+    <div class="stat-label">Pending Work Orders</div>
+    <div class="stat-value">{{ stats.pending_work_orders }}</div>
+  </div>
+  {% elif stats.pending_tasks is defined %}
+  <div class="stat-card info">
+    <div class="stat-label">Pending Tasks</div>
+    <div class="stat-value">{{ stats.pending_tasks }}</div>
+  </div>
+  {% endif %}
+  {% if stats.total_buildings is defined %}
   <div class="stat-card">
     <div class="stat-label">Buildings</div>
-    <div class="stat-value">{{ stats.buildings }}</div>
+    <div class="stat-value">{{ stats.total_buildings }}</div>
   </div>
+  {% endif %}
+  {% if stats.predictions is defined %}
   <div class="stat-card success">
     <div class="stat-label">ML Predictions</div>
     <div class="stat-value">{{ stats.predictions }}</div>
   </div>
+  {% endif %}
+  {% if stats.total_users is defined %}
+  <div class="stat-card">
+    <div class="stat-label">Users</div>
+    <div class="stat-value">{{ stats.total_users }}</div>
+  </div>
+  {% endif %}
+  {% if stats.assigned_assets is defined %}
+  <div class="stat-card">
+    <div class="stat-label">Assigned Assets</div>
+    <div class="stat-value">{{ stats.assigned_assets }}</div>
+  </div>
+  {% endif %}
+  {% if stats.assigned_work_orders is defined %}
+  <div class="stat-card info">
+    <div class="stat-label">My Work Orders</div>
+    <div class="stat-value">{{ stats.assigned_work_orders }}</div>
+  </div>
+  {% endif %}
 </div>
+
+{% if building_summary is defined %}
+<div class="card" style="margin-bottom:1.5rem;">
+  <div class="card-header">
+    <span class="card-title">Buildings Overview</span>
+    <a href="{{ url_for('buildings.index') }}" class="btn btn-secondary btn-sm">View all</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Building</th><th>Total Assets</th><th>Critical</th></tr></thead>
+      <tbody>
+        {% for row in building_summary %}
+        <tr>
+          <td><a href="{{ url_for('buildings.detail', building_id=row.building.id) }}">{{ row.building.building_name }}</a></td>
+          <td>{{ row.total }}</td>
+          <td>{% if row.critical > 0 %}<span class="badge badge-critical">{{ row.critical }}</span>{% else %}0{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="text-muted">No buildings yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
   <div class="card">
@@ -58,15 +117,16 @@
 
   <div class="card">
     <div class="card-header">
-      <span class="card-title">Recent Work Orders</span>
+      <span class="card-title">{% if assigned_work_orders is defined %}My Work Orders{% else %}Recent Work Orders{% endif %}</span>
       <a href="{{ url_for('work_orders.index') }}" class="btn btn-secondary btn-sm">View all</a>
     </div>
-    {% if recent_work_orders %}
+    {% set wo_list = assigned_work_orders if assigned_work_orders is defined else recent_work_orders %}
+    {% if wo_list %}
     <div class="table-wrap">
       <table>
         <thead><tr><th>Title</th><th>Priority</th><th>Status</th></tr></thead>
         <tbody>
-          {% for wo in recent_work_orders %}
+          {% for wo in wo_list %}
           <tr>
             <td><a href="{{ url_for('work_orders.detail', wo_id=wo.id) }}">{{ wo.title }}</a></td>
             <td><span class="badge badge-{{ wo.priority }}">{{ wo.priority }}</span></td>

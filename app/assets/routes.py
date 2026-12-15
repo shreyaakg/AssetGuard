@@ -19,12 +19,23 @@ def _require_manager():
 def index():
     page = request.args.get("page", 1, type=int)
     status_filter = request.args.get("status", "")
+    building_filter = request.args.get("building_id", "", type=str)
     q = Asset.query
     if status_filter:
         q = q.filter_by(operating_status=status_filter)
+    if building_filter:
+        q = q.filter_by(building_id=int(building_filter))
+    # Technicians see all assets (view-only enforced in template)
     assets = q.order_by(Asset.asset_name).paginate(page=page, per_page=20, error_out=False)
-    return render_template("assets/index.html", assets=assets, status_filter=status_filter,
-                           statuses=AssetStatus.ALL)
+    buildings = Building.query.order_by(Building.building_name).all()
+    return render_template(
+        "assets/index.html",
+        assets=assets,
+        status_filter=status_filter,
+        building_filter=building_filter,
+        statuses=AssetStatus.ALL,
+        buildings=buildings,
+    )
 
 
 @assets_bp.route("/<int:asset_id>")
@@ -70,10 +81,11 @@ def create():
             asset_code=code,
             asset_name=name,
             asset_type=request.form.get("asset_type", AssetType.CHILLER),
+            asset_location=request.form.get("asset_location", "").strip(),
             manufacturer=request.form.get("manufacturer", "").strip(),
             model_number=request.form.get("model_number", "").strip(),
             installation_date=inst_date,
-            operating_status=request.form.get("operating_status", AssetStatus.OPERATIONAL),
+            operating_status=request.form.get("operating_status", AssetStatus.HEALTHY),
             building_id=request.form.get("building_id") or None,
         )
         db.session.add(a)
@@ -103,6 +115,7 @@ def edit(asset_id):
                 pass
         asset.asset_name = request.form.get("asset_name", asset.asset_name).strip()
         asset.asset_type = request.form.get("asset_type", asset.asset_type)
+        asset.asset_location = request.form.get("asset_location", "").strip()
         asset.manufacturer = request.form.get("manufacturer", "").strip()
         asset.model_number = request.form.get("model_number", "").strip()
         asset.installation_date = inst_date
@@ -122,6 +135,13 @@ def delete(asset_id):
     if redir:
         return redir
     asset = Asset.query.get_or_404(asset_id)
+    # Safe delete: check for related records
+    if asset.work_orders.count() > 0:
+        flash("Cannot delete asset with associated work orders.", "danger")
+        return redirect(url_for("assets.detail", asset_id=asset.id))
+    if asset.alerts.count() > 0:
+        flash("Cannot delete asset with associated alerts.", "danger")
+        return redirect(url_for("assets.detail", asset_id=asset.id))
     db.session.delete(asset)
     db.session.commit()
     flash("Asset deleted.", "info")

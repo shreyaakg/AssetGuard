@@ -6,8 +6,23 @@ from app.models.asset import Asset, AssetStatus
 from app.models.alert import Alert, AlertStatus
 from app.models.work_order import WorkOrder, WorkOrderStatus
 from app.models.prediction import Prediction
+from app.models.maintenance import MaintenanceSchedule
 
 reports_bp = Blueprint("reports", __name__)
+
+
+def _table_style(header_color="#1a56db"):
+    from reportlab.lib import colors
+    from reportlab.platypus import TableStyle
+    return TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(header_color)),
+        ("TEXTCOLOR",  (0, 0), (-1, 0), colors.white),
+        ("FONTNAME",   (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f0f4f8")]),
+        ("GRID",       (0, 0), (-1, -1), 0.5, colors.HexColor("#e5e7eb")),
+        ("PADDING",    (0, 0), (-1, -1), 6),
+        ("FONTSIZE",   (0, 0), (-1, -1), 9),
+    ])
 
 
 @reports_bp.route("/")

@@ -13,13 +13,15 @@ class AssetType:
 
 
 class AssetStatus:
-    OPERATIONAL = "operational"
-    DEGRADED = "degraded"
+    HEALTHY = "healthy"
+    WARNING = "warning"
     CRITICAL = "critical"
+    OPERATIONAL = "operational"   # legacy alias
+    DEGRADED = "degraded"         # legacy alias
     OFFLINE = "offline"
     UNDER_MAINTENANCE = "under_maintenance"
 
-    ALL = [OPERATIONAL, DEGRADED, CRITICAL, OFFLINE, UNDER_MAINTENANCE]
+    ALL = [HEALTHY, WARNING, CRITICAL, OFFLINE, UNDER_MAINTENANCE]
 
 
 class Asset(db.Model):
@@ -29,10 +31,11 @@ class Asset(db.Model):
     asset_name = db.Column(db.String(128), nullable=False)
     asset_code = db.Column(db.String(64), unique=True, nullable=False, index=True)
     asset_type = db.Column(db.String(64), nullable=False)
+    asset_location = db.Column(db.String(256))
     manufacturer = db.Column(db.String(128))
     model_number = db.Column(db.String(128))
     installation_date = db.Column(db.Date)
-    operating_status = db.Column(db.String(32), default=AssetStatus.OPERATIONAL, nullable=False)
+    operating_status = db.Column(db.String(32), default=AssetStatus.HEALTHY, nullable=False)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(
         db.DateTime,

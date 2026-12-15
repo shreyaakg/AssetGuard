@@ -42,7 +42,8 @@ def create_app(config_name: str = None) -> Flask:
         import app.models.sensor     # noqa: F401
         import app.models.alert      # noqa: F401
         import app.models.prediction # noqa: F401
-        import app.models.work_order # noqa: F401
+        import app.models.work_order    # noqa: F401
+        import app.models.maintenance  # noqa: F401
         db.create_all()
 
     return flask_app
@@ -60,6 +61,7 @@ def _register_blueprints(flask_app: Flask) -> None:
     from app.predictions.routes import predictions_bp
     from app.reports.routes import reports_bp
     from app.admin.routes import admin_bp
+    from app.maintenance.routes import maintenance_bp
     from flask import redirect, url_for
 
     flask_app.register_blueprint(api_bp,         url_prefix="/api")
@@ -72,7 +74,8 @@ def _register_blueprints(flask_app: Flask) -> None:
     flask_app.register_blueprint(alerts_bp,      url_prefix="/alerts")
     flask_app.register_blueprint(predictions_bp, url_prefix="/predictions")
     flask_app.register_blueprint(reports_bp,     url_prefix="/reports")
-    flask_app.register_blueprint(admin_bp,       url_prefix="/admin")
+    flask_app.register_blueprint(admin_bp,        url_prefix="/admin")
+    flask_app.register_blueprint(maintenance_bp,  url_prefix="/maintenance")
 
     @flask_app.route("/")
     def index():

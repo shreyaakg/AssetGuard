@@ -1,0 +1,53 @@
+{% extends "shared/base.html" %}
+{% block title %}{{ 'Edit' if schedule else 'New' }} Maintenance Schedule — AssetGuard{% endblock %}
+{% block page_title %}{{ 'Edit' if schedule else 'New' }} Maintenance Schedule{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px;">
+  <div class="card-header"><span class="card-title">Schedule Details</span></div>
+  <form method="POST">
+    <div class="field">
+      <label>Title *</label>
+      <input type="text" name="title" required value="{{ schedule.title if schedule else '' }}" />
+    </div>
+    <div class="field">
+      <label>Asset *</label>
+      <select name="asset_id" required>
+        <option value="">— Select Asset —</option>
+        {% for a in assets %}
+        <option value="{{ a.id }}" {{ 'selected' if schedule and schedule.asset_id == a.id }}>{{ a.asset_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Description</label>
+      <textarea name="description" rows="3">{{ schedule.description if schedule else '' }}</textarea>
+    </div>
+    <div class="field">
+      <label>Frequency</label>
+      <select name="frequency">
+        {% for f in frequencies %}
+        <option value="{{ f }}" {{ 'selected' if schedule and schedule.frequency == f }}>{{ f | title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Next Due Date *</label>
+      <input type="date" name="next_due" required
+             value="{{ schedule.next_due.strftime('%Y-%m-%d') if schedule else '' }}" />
+    </div>
+    {% if schedule %}
+    <div class="field">
+      <label>Last Performed</label>
+      <input type="date" name="last_performed"
+             value="{{ schedule.last_performed.strftime('%Y-%m-%d') if schedule.last_performed else '' }}" />
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:.5rem;">
+      <input type="checkbox" name="is_active" id="is_active" {{ 'checked' if schedule.is_active }} />
+      <label for="is_active" style="margin:0;">Active</label>
+    </div>
+    {% endif %}
+    <button type="submit" class="btn btn-primary">{{ 'Update' if schedule else 'Create' }}</button>
+    <a href="{{ url_for('maintenance.index') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}

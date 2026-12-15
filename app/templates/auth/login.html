@@ -6,130 +6,184 @@
   <title>AssetGuard — Sign In</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #f0f4f8;
+      background: linear-gradient(135deg, #1e2a3a 0%, #1a56db 100%);
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 1rem;
     }
-
+    .login-wrap { width: 100%; max-width: 460px; }
+    .logo { text-align: center; margin-bottom: 1.75rem; }
+    .logo h1 { font-size: 2rem; font-weight: 800; color: #fff; letter-spacing: -.5px; }
+    .logo h1 span { color: #60a5fa; }
+    .logo p { font-size: .9rem; color: rgba(255,255,255,.7); margin-top: .3rem; }
     .card {
       background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 4px 24px rgba(0,0,0,.10);
-      padding: 2.5rem 2rem;
-      width: 100%;
-      max-width: 380px;
+      border-radius: 14px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.25);
+      padding: 2.25rem 2rem;
     }
-
-    .logo {
-      text-align: center;
+    .role-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: .5rem;
       margin-bottom: 1.75rem;
     }
-
-    .logo h1 {
-      font-size: 1.6rem;
-      font-weight: 700;
-      color: #1a56db;
-      letter-spacing: -.5px;
+    .role-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .35rem;
+      padding: .85rem .5rem;
+      border: 2px solid #e5e7eb;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all .15s;
+      background: #f9fafb;
+      user-select: none;
     }
-
-    .logo p {
-      font-size: .85rem;
-      color: #6b7280;
-      margin-top: .25rem;
-    }
-
-    label {
+    .role-tab:hover { border-color: #1a56db; background: #eff6ff; }
+    .role-tab.selected { border-color: #1a56db; background: #eff6ff; box-shadow: 0 0 0 3px rgba(26,86,219,.15); }
+    .role-tab .icon { font-size: 1.6rem; }
+    .role-tab .label { font-size: .78rem; font-weight: 600; color: #374151; text-align: center; line-height: 1.2; }
+    .role-tab.selected .label { color: #1a56db; }
+    .role-tab input[type="radio"] { display: none; }
+    label.field-label {
       display: block;
       font-size: .85rem;
       font-weight: 500;
       color: #374151;
       margin-bottom: .35rem;
     }
-
-    input[type="email"],
-    input[type="password"] {
+    input[type="email"], input[type="password"] {
       width: 100%;
-      padding: .6rem .85rem;
+      padding: .65rem .9rem;
       border: 1px solid #d1d5db;
-      border-radius: 6px;
+      border-radius: 8px;
       font-size: .95rem;
       color: #111827;
       outline: none;
       transition: border-color .15s;
     }
-
     input:focus { border-color: #1a56db; box-shadow: 0 0 0 3px rgba(26,86,219,.12); }
-
     .field { margin-bottom: 1.1rem; }
-
-    button[type="submit"] {
+    .btn-submit {
       width: 100%;
-      padding: .7rem;
+      padding: .75rem;
       background: #1a56db;
       color: #fff;
       border: none;
-      border-radius: 6px;
+      border-radius: 8px;
       font-size: 1rem;
       font-weight: 600;
       cursor: pointer;
       margin-top: .5rem;
       transition: background .15s;
     }
-
-    button[type="submit"]:hover { background: #1648c0; }
-
+    .btn-submit:hover { background: #1648c0; }
     .alerts { margin-bottom: 1rem; }
-
-    .alert {
-      padding: .6rem .85rem;
-      border-radius: 6px;
-      font-size: .875rem;
-      margin-bottom: .5rem;
-    }
-
+    .alert { padding: .65rem .9rem; border-radius: 8px; font-size: .875rem; margin-bottom: .5rem; }
     .alert-danger  { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
     .alert-info    { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
     .alert-success { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .alert-warning { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .divider { text-align: center; margin: 1.25rem 0 .75rem; font-size: .8rem; color: #9ca3af; }
+    .footer-links { text-align: center; margin-top: 1.25rem; font-size: .875rem; color: #6b7280; }
+    .footer-links a { color: #1a56db; font-weight: 500; text-decoration: none; }
+    .footer-links a:hover { text-decoration: underline; }
+    .role-hint { font-size: .78rem; color: #6b7280; text-align: center; margin-bottom: 1rem; }
+    .role-hint strong { color: #1a56db; }
   </style>
 </head>
 <body>
-  <div class="card">
+  <div class="login-wrap">
     <div class="logo">
-      <h1>AssetGuard</h1>
+      <h1>Asset<span>Guard</span></h1>
       <p>Predictive Maintenance Platform</p>
     </div>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <div class="alerts">
-          {% for category, message in messages %}
-            <div class="alert alert-{{ category }}">{{ message }}</div>
-          {% endfor %}
-        </div>
-      {% endif %}
-    {% endwith %}
+    <div class="card">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="alerts">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
 
-    <form method="POST" action="{{ url_for('auth.login') }}">
-      <div class="field">
-        <label for="email">Email address</label>
-        <input type="email" id="email" name="email" required autofocus
-               value="{{ request.form.get('email', '') }}" />
+      <form method="POST" action="{{ url_for('auth.login') }}" id="loginForm">
+        <p style="font-size:.85rem;font-weight:600;color:#374151;margin-bottom:.75rem;">Select your role to sign in:</p>
+
+        <div class="role-tabs">
+          <label class="role-tab" id="tab-admin">
+            <input type="radio" name="role" value="admin" id="role-admin" />
+            <span class="icon">🛡️</span>
+            <span class="label">Admin</span>
+          </label>
+          <label class="role-tab" id="tab-maintenance_manager">
+            <input type="radio" name="role" value="maintenance_manager" id="role-manager" />
+            <span class="icon">🔧</span>
+            <span class="label">Maintenance Manager</span>
+          </label>
+          <label class="role-tab" id="tab-technician">
+            <input type="radio" name="role" value="technician" id="role-tech" />
+            <span class="icon">👷</span>
+            <span class="label">Technician</span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="email">Email address</label>
+          <input type="email" id="email" name="email" required autofocus
+                 value="{{ request.form.get('email', '') }}" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="password">Password</label>
+          <input type="password" id="password" name="password" required />
+        </div>
+        <button type="submit" class="btn-submit">Sign In</button>
+      </form>
+
+      <div class="footer-links">
+        Don't have an account?
+        <a href="{{ url_for('auth.register') }}">Sign Up as Technician</a>
       </div>
-      <div class="field">
-        <label for="password">Password</label>
-        <input type="password" id="password" name="password" required />
-      </div>
-      <button type="submit">Sign in</button>
-    </form>
-    <p style="text-align:center;margin-top:1.25rem;font-size:.875rem;color:#6b7280;">
-      Don't have an account?
-      <a href="{{ url_for('auth.register') }}" style="color:#1a56db;font-weight:500;">Sign Up</a>
-    </p>
+    </div>
   </div>
+
+  <script>
+    const tabs = document.querySelectorAll('.role-tab');
+    const radios = document.querySelectorAll('input[name="role"]');
+
+    // Pre-select from previous form submission
+    const prevRole = "{{ request.form.get('role', '') }}";
+    if (prevRole) {
+      const tab = document.getElementById('tab-' + prevRole);
+      if (tab) {
+        tab.classList.add('selected');
+        tab.querySelector('input').checked = true;
+      }
+    }
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('selected'));
+        tab.classList.add('selected');
+      });
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      const checked = document.querySelector('input[name="role"]:checked');
+      if (!checked) {
+        e.preventDefault();
+        alert('Please select a role before signing in.');
+      }
+    });
+  </script>
 </body>
 </html>

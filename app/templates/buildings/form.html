@@ -5,17 +5,21 @@
 <div class="card" style="max-width:600px;">
   <div class="card-header"><span class="card-title">Building Details</span></div>
   <form method="POST">
-    <div class="field">
+    <div class="form-group">
       <label>Building Name *</label>
-      <input type="text" name="building_name" required value="{{ building.building_name if building else '' }}" />
+      <input type="text" name="building_name" class="form-control" required value="{{ building.building_name if building else '' }}" />
     </div>
-    <div class="field">
+    <div class="form-group">
+      <label>Building Code *</label>
+      <input type="text" name="building_code" class="form-control" required value="{{ building.building_code if building else '' }}" />
+    </div>
+    <div class="form-group">
       <label>Location</label>
-      <input type="text" name="location" value="{{ building.location if building else '' }}" />
+      <input type="text" name="location" class="form-control" value="{{ building.location if building else '' }}" />
     </div>
-    <div class="field">
+    <div class="form-group">
       <label>Description</label>
-      <textarea name="description" rows="3">{{ building.description if building else '' }}</textarea>
+      <textarea name="description" class="form-control" rows="3">{{ building.description if building else '' }}</textarea>
     </div>
     <button type="submit" class="btn btn-primary">{{ 'Update' if building else 'Create' }}</button>
     <a href="{{ url_for('buildings.index') }}" class="btn btn-secondary">Cancel</a>

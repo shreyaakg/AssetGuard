@@ -1,0 +1,21 @@
+from app import create_app, db
+from app.models.user import User, Role
+app = create_app('testing')
+with app.app_context():
+    db.create_all()
+    admin = User(full_name='Test Admin', email='admin@test.com', role=Role.ADMIN)
+    admin.set_password('Admin@1234')
+    manager = User(full_name='Test Manager', email='manager@test.com', role=Role.MAINTENANCE_MANAGER)
+    manager.set_password('Manager@1234')
+    db.session.add_all([admin, manager])
+    db.session.commit()
+    print('First seed - admin id:', admin.id, 'manager id:', manager.id)
+    User.query.delete()
+    db.session.commit()
+    admin2 = User(full_name='Test Admin', email='admin@test.com', role=Role.ADMIN)
+    admin2.set_password('Admin@1234')
+    manager2 = User(full_name='Test Manager', email='manager@test.com', role=Role.MAINTENANCE_MANAGER)
+    manager2.set_password('Manager@1234')
+    db.session.add_all([admin2, manager2])
+    db.session.commit()
+    print('Second seed - admin id:', admin2.id, 'manager id:', manager2.id)

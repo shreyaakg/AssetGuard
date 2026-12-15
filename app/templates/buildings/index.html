@@ -19,7 +19,9 @@
           <td>{{ b.location or '—' }}</td>
           <td>{{ b.assets.count() }}</td>
           <td>
+            {% if current_user.role in ['admin', 'maintenance_manager'] %}
             <a href="{{ url_for('buildings.edit', building_id=b.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+            {% endif %}
           </td>
         </tr>
         {% else %}

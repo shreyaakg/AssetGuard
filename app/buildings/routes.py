@@ -36,11 +36,19 @@ def create():
         return redir
     if request.method == "POST":
         name = request.form.get("building_name", "").strip()
+        code = request.form.get("building_code", "").strip().upper()
         if not name:
             flash("Building name is required.", "danger")
             return render_template("buildings/form.html", building=None)
+        if not code:
+            flash("Building code is required.", "danger")
+            return render_template("buildings/form.html", building=None)
+        if Building.query.filter_by(building_code=code).first():
+            flash("Building code already exists.", "danger")
+            return render_template("buildings/form.html", building=None)
         b = Building(
             building_name=name,
+            building_code=code,
             location=request.form.get("location", "").strip(),
             description=request.form.get("description", "").strip(),
         )
@@ -60,10 +68,19 @@ def edit(building_id):
     building = Building.query.get_or_404(building_id)
     if request.method == "POST":
         name = request.form.get("building_name", "").strip()
+        code = request.form.get("building_code", "").strip().upper()
         if not name:
             flash("Building name is required.", "danger")
             return render_template("buildings/form.html", building=building)
+        if not code:
+            flash("Building code is required.", "danger")
+            return render_template("buildings/form.html", building=building)
+        existing = Building.query.filter_by(building_code=code).first()
+        if existing and existing.id != building.id:
+            flash("Building code already in use.", "danger")
+            return render_template("buildings/form.html", building=building)
         building.building_name = name
+        building.building_code = code
         building.location = request.form.get("location", "").strip()
         building.description = request.form.get("description", "").strip()
         db.session.commit()
@@ -79,6 +96,9 @@ def delete(building_id):
     if redir:
         return redir
     building = Building.query.get_or_404(building_id)
+    if building.assets.count() > 0:
+        flash("Cannot delete building with associated assets. Remove or reassign assets first.", "danger")
+        return redirect(url_for("buildings.detail", building_id=building.id))
     db.session.delete(building)
     db.session.commit()
     flash("Building deleted.", "info")
