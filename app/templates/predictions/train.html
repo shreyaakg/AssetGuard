@@ -12,6 +12,7 @@
     the trainer uses clearly marked synthetic data and reports its holdout test accuracy.
   </p>
   <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <button type="submit" class="btn btn-primary">Start Training</button>
     <a href="{{ url_for('predictions.index') }}" class="btn btn-secondary" style="margin-left:.5rem;">Cancel</a>
   </form>

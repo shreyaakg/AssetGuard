@@ -2,7 +2,7 @@
 import math
 
 from app import db
-from app.models.alert import Alert, AlertSeverity, AlertStatus
+from app.models.alert import Alert, AlertOccurrence, AlertSeverity, AlertStatus
 from app.models.asset import Asset, AssetStatus
 from app.models.prediction import Prediction
 from app.models.sensor import Condition, SensorReading
@@ -65,6 +65,7 @@ def _create_alert_if_missing(
         Alert.status.in_(_ACTIVE_ALERT_STATUSES),
     ).first()
     if existing is not None:
+        db.session.add(AlertOccurrence(alert=existing, message=message))
         return False
 
     db.session.add(Alert(
@@ -145,8 +146,7 @@ def _record_condition_actions(
         if condition == Condition.CRITICAL
         else False
     )
-    if update_asset_status or created_alert or created_work_order:
-        db.session.commit()
+    db.session.commit()
 
     return {
         "asset_status": asset_status,

@@ -81,8 +81,8 @@ def create_user():
             error = "All fields are required."
         elif not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
             error = "Invalid email address."
-        elif len(password) < 8:
-            error = "Password must be at least 8 characters."
+        elif len(password) < (12 if role == Role.ADMIN else 8):
+            error = "Admin passwords must be at least 12 characters." if role == Role.ADMIN else "Password must be at least 8 characters."
         elif role not in Role.ALL:
             error = "Invalid role."
         elif User.query.filter_by(email=email).first():

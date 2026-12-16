@@ -6,13 +6,15 @@
   <div class="card-header">
     <span class="card-title">{{ alert.title }}</span>
     <div style="display:flex;gap:.5rem;">
-      {% if alert.status == 'open' %}
+      {% if alert.status == 'open' and can_acknowledge %}
       <form method="POST" action="{{ url_for('alerts.acknowledge', alert_id=alert.id) }}" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <button type="submit" class="btn btn-secondary btn-sm">Acknowledge</button>
       </form>
       {% endif %}
-      {% if alert.status != 'resolved' %}
+      {% if alert.status != 'resolved' and can_manage %}
       <form method="POST" action="{{ url_for('alerts.resolve', alert_id=alert.id) }}" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <button type="submit" class="btn btn-primary btn-sm">Resolve</button>
       </form>
       {% endif %}
@@ -21,6 +23,7 @@
   <p><strong>Asset:</strong> <a href="{{ url_for('assets.detail', asset_id=alert.asset_id) }}">{{ alert.asset.asset_name }}</a></p>
   <p><strong>Severity:</strong> <span class="badge badge-{{ alert.severity }}">{{ alert.severity }}</span></p>
   <p><strong>Status:</strong> <span class="badge badge-{{ alert.status }}">{{ alert.status }}</span></p>
+  <p><strong>Occurrences:</strong> {{ alert.occurrence_count }}</p>
   <p><strong>Message:</strong> {{ alert.message }}</p>
   <p><strong>Created:</strong> {{ alert.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
   {% if alert.acknowledged_at %}

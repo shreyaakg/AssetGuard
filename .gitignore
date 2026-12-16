@@ -1,6 +1,18 @@
-# Environment
+# Environment and credentials
 .env
+.env.*
+!.env.example
 *.env
+**/.env
+**/.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+secrets.*
+credentials*
 
 # Python
 __pycache__/

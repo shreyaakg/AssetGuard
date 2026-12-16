@@ -117,6 +117,7 @@
       {% endwith %}
 
       <form method="POST" action="{{ url_for('auth.login') }}" id="loginForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <p style="font-size:.85rem;font-weight:600;color:#374151;margin-bottom:.75rem;">Select your role to sign in:</p>
 
         <div class="role-tabs">

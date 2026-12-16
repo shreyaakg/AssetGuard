@@ -5,6 +5,7 @@
 <div class="card" style="max-width:560px;">
   <div class="card-header"><span class="card-title">Alert Details</span></div>
   <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <div class="form-group">
       <label>Asset *</label>
       <select name="asset_id" class="form-control" required>

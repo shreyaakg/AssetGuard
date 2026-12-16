@@ -18,6 +18,7 @@
           <td>{{ u.email }}</td>
           <td>
             <form method="POST" action="{{ url_for('admin.change_role', user_id=u.id) }}" style="display:inline-flex;gap:.4rem;align-items:center;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <select name="role" class="form-control" style="width:auto;padding:.25rem .5rem;font-size:.8rem;">
                 {% for r in roles %}
                 <option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ r | replace('_',' ') | title }}</option>
@@ -35,6 +36,7 @@
           <td>
             {% if u.id != current_user.id %}
             <form method="POST" action="{{ url_for('admin.toggle_active', user_id=u.id) }}" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <button type="submit" class="btn btn-sm {{ 'btn-danger' if u.is_active else 'btn-success' }}">
                 {{ 'Deactivate' if u.is_active else 'Activate' }}
               </button>

@@ -11,6 +11,58 @@ from app.models.user import User, Role
 
 work_orders_bp = Blueprint("work_orders", __name__)
 
+_VALID_PRIORITIES = {
+    WorkOrderPriority.LOW,
+    WorkOrderPriority.MEDIUM,
+    WorkOrderPriority.HIGH,
+    WorkOrderPriority.URGENT,
+}
+_VALID_STATUSES = {
+    WorkOrderStatus.OPEN,
+    WorkOrderStatus.IN_PROGRESS,
+    WorkOrderStatus.ON_HOLD,
+    WorkOrderStatus.COMPLETED,
+    WorkOrderStatus.CANCELLED,
+}
+
+
+def _optional_hours(raw_value, label):
+    if not raw_value or not raw_value.strip():
+        return None
+    try:
+        hours = float(raw_value)
+    except (TypeError, ValueError, OverflowError):
+        abort(400, description=f"{label} must be a non-negative number.")
+    if not math.isfinite(hours) or hours < 0:
+        abort(400, description=f"{label} must be a non-negative number.")
+    return hours
+
+
+def _scheduled_date(raw_value):
+    if not raw_value:
+        return None
+    try:
+        return datetime.fromisoformat(raw_value)
+    except ValueError:
+        abort(400, description="Enter a valid scheduled date.")
+
+
+def _assignee(raw_value):
+    if not raw_value:
+        return None
+    try:
+        user_id = int(raw_value)
+    except (TypeError, ValueError):
+        abort(400, description="Select an active Technician for assignment.")
+    user = User.query.filter_by(
+        id=user_id,
+        role=Role.TECHNICIAN,
+        is_active=True,
+    ).first()
+    if user is None:
+        abort(400, description="Select an active Technician for assignment.")
+    return user.id
+
 
 @work_orders_bp.route("/")
 @login_required
@@ -31,6 +83,8 @@ def index():
 @login_required
 def detail(wo_id):
     wo = WorkOrder.query.get_or_404(wo_id)
+    if current_user.role == Role.TECHNICIAN and wo.assigned_to_id != current_user.id:
+        abort(404)
     progress_csrf_token = None
     if current_user.role == Role.TECHNICIAN and wo.assigned_to_id == current_user.id:
         progress_csrf_token = generate_csrf()
@@ -57,23 +111,26 @@ def create():
             return render_template("work_orders/form.html", wo=None, assets=assets,
                                    technicians=technicians, priorities=WorkOrderPriority.__dict__,
                                    statuses=WorkOrderStatus.__dict__)
-        sched_raw = request.form.get("scheduled_date", "")
-        sched_date = None
-        if sched_raw:
-            try:
-                sched_date = datetime.fromisoformat(sched_raw)
-            except ValueError:
-                pass
+        if len(title) > 256 or db.session.get(Asset, asset_id) is None:
+            abort(400, description="Enter a valid work order title and asset.")
+        priority = request.form.get("priority", WorkOrderPriority.MEDIUM)
+        if priority not in _VALID_PRIORITIES:
+            abort(400, description="Select a valid work order priority.")
+        sched_date = _scheduled_date(request.form.get("scheduled_date", ""))
+        estimated_hours = _optional_hours(
+            request.form.get("estimated_hours", ""),
+            "Estimated hours",
+        )
         wo = WorkOrder(
             title=title,
             description=request.form.get("description", "").strip(),
             asset_id=asset_id,
-            priority=request.form.get("priority", WorkOrderPriority.MEDIUM),
+            priority=priority,
             status=WorkOrderStatus.OPEN,
-            assigned_to_id=request.form.get("assigned_to_id", type=int) or None,
+            assigned_to_id=_assignee(request.form.get("assigned_to_id", "")),
             created_by_id=current_user.id,
             scheduled_date=sched_date,
-            estimated_hours=request.form.get("estimated_hours", type=float),
+            estimated_hours=estimated_hours,
         )
         db.session.add(wo)
         db.session.commit()
@@ -94,15 +151,40 @@ def edit(wo_id):
     assets = Asset.query.order_by(Asset.asset_name).all()
     technicians = User.query.filter_by(role=Role.TECHNICIAN, is_active=True).all()
     if request.method == "POST":
-        wo.title = request.form.get("title", wo.title).strip()
+        title = request.form.get("title", wo.title).strip()
+        asset_id = request.form.get("asset_id", type=int)
+        priority = request.form.get("priority", wo.priority)
+        status = request.form.get("status", wo.status)
+        notes = request.form.get("notes", "").strip()
+        if not title or len(title) > 256 or not asset_id or db.session.get(Asset, asset_id) is None:
+            abort(400, description="Enter a valid work order title and asset.")
+        if priority not in _VALID_PRIORITIES or status not in _VALID_STATUSES:
+            abort(400, description="Select a valid work order priority and status.")
+        if len(notes) > 10000:
+            abort(400, description="Maintenance notes must be 10,000 characters or fewer.")
+        scheduled_date = _scheduled_date(request.form.get("scheduled_date", ""))
+        estimated_hours = _optional_hours(
+            request.form.get("estimated_hours", ""),
+            "Estimated hours",
+        )
+        actual_hours = _optional_hours(
+            request.form.get("actual_hours", ""),
+            "Actual hours",
+        )
+        wo.title = title
+        wo.asset_id = asset_id
         wo.description = request.form.get("description", "").strip()
-        wo.priority = request.form.get("priority", wo.priority)
-        wo.status = request.form.get("status", wo.status)
-        wo.assigned_to_id = request.form.get("assigned_to_id", type=int) or None
-        wo.notes = request.form.get("notes", "").strip()
-        wo.actual_hours = request.form.get("actual_hours", type=float)
-        if wo.status == WorkOrderStatus.COMPLETED and not wo.completed_date:
+        wo.priority = priority
+        wo.status = status
+        wo.assigned_to_id = _assignee(request.form.get("assigned_to_id", ""))
+        wo.scheduled_date = scheduled_date
+        wo.estimated_hours = estimated_hours
+        wo.notes = notes
+        wo.actual_hours = actual_hours
+        if status == WorkOrderStatus.COMPLETED and not wo.completed_date:
             wo.completed_date = datetime.now(timezone.utc)
+        elif status != WorkOrderStatus.COMPLETED:
+            wo.completed_date = None
         db.session.commit()
         flash("Work order updated.", "success")
         return redirect(url_for("work_orders.detail", wo_id=wo.id))

@@ -5,6 +5,7 @@
 <div class="card" style="max-width:640px;">
   <div class="card-header"><span class="card-title">Asset Details</span></div>
   <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <div class="field">
       <label>Asset Code *</label>
       <input type="text" name="asset_code" required value="{{ asset.asset_code if asset else '' }}" {{ 'readonly' if asset }} />

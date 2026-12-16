@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ status_code }} — AssetGuard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}" />
+</head>
+<body style="display:grid;place-items:center;padding:1rem;">
+  <main class="card" style="max-width:560px;width:100%;">
+    <p class="text-muted">{{ status_code }}</p>
+    <h1 style="font-size:1.4rem;margin:.5rem 0 1rem;">{{ error_name }}</h1>
+    <p>{{ message }}</p>
+    <a class="btn btn-primary mt-2" href="{{ url_for('main.dashboard') }}">Return to AssetGuard</a>
+  </main>
+</body>
+</html>

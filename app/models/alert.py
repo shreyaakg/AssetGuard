@@ -32,6 +32,27 @@ class Alert(db.Model):
 
     asset = db.relationship("Asset", back_populates="alerts")
     acknowledged_by = db.relationship("User", foreign_keys=[acknowledged_by_id])
+    occurrences = db.relationship(
+        "AlertOccurrence",
+        back_populates="alert",
+        cascade="all, delete-orphan",
+        lazy="dynamic",
+    )
+
+    @property
+    def occurrence_count(self) -> int:
+        return 1 + self.occurrences.count()
 
     def __repr__(self) -> str:
         return f"<Alert [{self.severity}] {self.title}>"
+
+
+class AlertOccurrence(db.Model):
+    __tablename__ = "alert_occurrences"
+
+    id = db.Column(db.Integer, primary_key=True)
+    occurred_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    message = db.Column(db.Text, nullable=False)
+    alert_id = db.Column(db.Integer, db.ForeignKey("alerts.id"), nullable=False, index=True)
+
+    alert = db.relationship("Alert", back_populates="occurrences")

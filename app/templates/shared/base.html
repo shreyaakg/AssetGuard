@@ -47,7 +47,10 @@
 
     <div class="sidebar-footer">
       Signed in as <strong>{{ current_user.full_name }}</strong><br/>
-      <a href="{{ url_for('auth.logout') }}">Sign out</a>
+      <form method="POST" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="sidebar-signout">Sign out</button>
+      </form>
     </div>
   </aside>
 
@@ -73,5 +76,16 @@
   </div>
 
   {% block scripts %}{% endblock %}
+  <script>
+    document.addEventListener("submit", function (event) {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== "post") return;
+      const button = event.submitter || form.querySelector('button[type="submit"], input[type="submit"]');
+      if (!button || button.disabled) return;
+      button.disabled = true;
+      if (button.tagName === "BUTTON") button.textContent = "Please wait...";
+      else button.value = "Please wait...";
+    });
+  </script>
 </body>
 </html>

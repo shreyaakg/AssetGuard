@@ -1,4 +1,5 @@
 import re
+import hmac
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_user, logout_user, login_required, current_user
 from app import db
@@ -101,7 +102,7 @@ def register():
     return render_template("auth/register.html")
 
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
     logout_user()
@@ -130,15 +131,17 @@ def setup_admin():
         setup_key = request.form.get("setup_key", "")
 
         import os
-        expected_key = os.environ.get("ADMIN_SETUP_KEY", "assetguard-setup")
+        expected_key = os.environ.get("ADMIN_SETUP_KEY", "").strip()
 
         error = None
-        if setup_key != expected_key:
+        if not expected_key:
+            error = "Admin setup is disabled until ADMIN_SETUP_KEY is configured."
+        elif not hmac.compare_digest(setup_key, expected_key):
             error = "Invalid setup key."
         elif not full_name or not email or not password:
             error = "All fields are required."
-        elif len(password) < 8:
-            error = "Password must be at least 8 characters."
+        elif len(password) < 12:
+            error = "Admin passwords must be at least 12 characters."
         elif password != confirm:
             error = "Passwords do not match."
         elif User.query.filter_by(email=email).first():

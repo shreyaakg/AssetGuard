@@ -39,13 +39,15 @@
           </td>
           <td>{{ s.last_performed.strftime('%Y-%m-%d') if s.last_performed else '—' }}</td>
           <td style="display:flex;gap:.4rem;">
+            {% if current_user.role in ['admin', 'maintenance_manager'] %}
             <form method="POST" action="{{ url_for('maintenance.mark_complete', schedule_id=s.id) }}" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <button type="submit" class="btn btn-success btn-sm">✓ Done</button>
             </form>
-            {% if current_user.role in ['admin', 'maintenance_manager'] %}
             <a href="{{ url_for('maintenance.edit', schedule_id=s.id) }}" class="btn btn-secondary btn-sm">Edit</a>
             <form method="POST" action="{{ url_for('maintenance.delete', schedule_id=s.id) }}" style="display:inline;"
                   onsubmit="return confirm('Delete this schedule?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <button type="submit" class="btn btn-danger btn-sm">Delete</button>
             </form>
             {% endif %}

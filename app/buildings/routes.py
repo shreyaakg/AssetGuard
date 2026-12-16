@@ -3,6 +3,7 @@ from flask_login import login_required, current_user
 from app import db
 from app.models.building import Building
 from app.models.user import Role
+from app.auth.permissions import assigned_asset_ids
 
 buildings_bp = Blueprint("buildings", __name__)
 
@@ -25,6 +26,9 @@ def index():
 def detail(building_id):
     building = Building.query.get_or_404(building_id)
     assets = building.assets.all()
+    if current_user.role == Role.TECHNICIAN:
+        allowed_ids = assigned_asset_ids(current_user.id)
+        assets = [asset for asset in assets if asset.id in allowed_ids]
     return render_template("buildings/detail.html", building=building, assets=assets)
 
 

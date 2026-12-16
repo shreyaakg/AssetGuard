@@ -7,7 +7,8 @@ class DataSource:
     CSV = "csv"
     API = "api"
     SIMULATOR = "simulator"
-    ALL = [MANUAL, CSV, API, SIMULATOR]
+    DEMO = "demo"
+    ALL = [MANUAL, CSV, API, SIMULATOR, DEMO]
 
 
 class Condition:

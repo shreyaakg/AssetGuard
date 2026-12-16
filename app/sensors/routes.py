@@ -2,19 +2,23 @@ import io
 import csv
 import math
 from datetime import datetime, timezone, timedelta
-from functools import wraps
 
 from flask import (
-    Blueprint, render_template, redirect, url_for, flash,
-    request, jsonify, Response,
+    Blueprint, g, render_template, redirect, url_for, flash,
+    request, Response,
 )
 from flask_login import current_user, login_required
 
-from app import db
+from app import csrf, db
+from app.api.auth import api_role_required, api_payload
+from app.api.responses import api_error, api_success
 from app.models.sensor import SensorReading, DataSource, Condition
-from app.models.asset import Asset
+from app.models.asset import Asset, AssetType
+from app.models.user import Role
 from app.predictions.automation import process_sensor_reading
 from app.sensors.simulator import generate_readings
+from app.sensors.validation import sensor_ranges
+from app.auth.permissions import assigned_asset_ids
 
 sensors_bp = Blueprint("sensors", __name__)
 
@@ -32,8 +36,13 @@ def _process_saved_readings(readings: list[SensorReading]) -> dict:
         "work_orders_created": 0,
         "warnings": [],
     }
+    actor_id = getattr(g, "api_user_id", None)
+    if actor_id is None and current_user.is_authenticated:
+        actor_id = current_user.id
+    if actor_id is None:
+        raise RuntimeError("Sensor ingestion requires an authenticated user.")
     for reading in readings:
-        outcome = process_sensor_reading(reading, current_user.id)
+        outcome = process_sensor_reading(reading, actor_id)
         summary["alerts_created"] += int(outcome["alert_created"])
         summary["work_orders_created"] += int(outcome["work_order_created"])
         if outcome["warning"]:
@@ -44,15 +53,6 @@ def _process_saved_readings(readings: list[SensorReading]) -> dict:
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
-
-def _require_api_auth(f):
-    """Decorator: require login_required for JSON API endpoints."""
-    @wraps(f)
-    @login_required
-    def decorated(*args, **kwargs):
-        return f(*args, **kwargs)
-    return decorated
-
 
 def _parse_float(value):
     """Return float or None; raise ValueError on non-numeric non-empty input."""
@@ -119,14 +119,20 @@ def _validate_record(rec: object, source: str) -> tuple[dict | None, str | None]
     except (ValueError, TypeError):
         return None, f"asset_id must be an integer, got: {asset_id!r}"
 
+    if current_user.is_authenticated and current_user.role == Role.TECHNICIAN:
+        if asset_id not in assigned_asset_ids(current_user.id):
+            return None, f"No accessible asset found with id={asset_id}"
     asset = db.session.get(Asset, asset_id)
     if asset is None:
         return None, f"No asset found with id={asset_id}"
+    if asset.asset_type not in AssetType.ALL:
+        return None, f"Unsupported asset type for asset_id={asset_id}"
 
     # Parse numeric fields — reject non-numeric non-empty values
     numeric_fields = ["temperature", "vibration", "pressure", "current",
                       "power_consumption", "operating_hours"]
     cleaned = {"asset_id": asset_id}
+    ranges = sensor_ranges(asset.asset_type)
     for field in numeric_fields:
         try:
             cleaned[field] = _parse_float(rec.get(field))
@@ -134,6 +140,14 @@ def _validate_record(rec: object, source: str) -> tuple[dict | None, str | None]
             return None, f"Invalid value for {field}: {rec.get(field)!r}"
         if field == "operating_hours" and cleaned[field] is not None and cleaned[field] < 0:
             return None, "Invalid value for operating_hours: must be non-negative"
+        value = cleaned[field]
+        if value is not None:
+            minimum, maximum = ranges[field]
+            if not minimum <= value <= maximum:
+                return None, (
+                    f"Invalid value for {field} on {asset.asset_type}: "
+                    f"must be between {minimum:g} and {maximum:g}"
+                )
 
     # At least one sensor value must be present
     if all(cleaned.get(f) is None for f in numeric_fields):
@@ -176,6 +190,8 @@ def index():
     source = request.args.get("source", "")
 
     q = SensorReading.query
+    if current_user.role == Role.TECHNICIAN:
+        q = q.filter(SensorReading.asset_id.in_(assigned_asset_ids(current_user.id)))
     if asset_id:
         q = q.filter_by(asset_id=asset_id)
     if condition:
@@ -187,6 +203,8 @@ def index():
         page=page, per_page=20, error_out=False
     )
     assets = Asset.query.order_by(Asset.asset_name).all()
+    if current_user.role == Role.TECHNICIAN:
+        assets = [asset for asset in assets if asset.id in assigned_asset_ids(current_user.id)]
     return render_template(
         "sensors/index.html",
         readings=readings,
@@ -205,6 +223,8 @@ def index():
 @login_required
 def create():
     assets = Asset.query.order_by(Asset.asset_name).all()
+    if current_user.role == Role.TECHNICIAN:
+        assets = [asset for asset in assets if asset.id in assigned_asset_ids(current_user.id)]
     if request.method == "POST":
         rec = {f: request.form.get(f, "").strip() for f in CSV_FIELDS}
         cleaned, err = _validate_record(rec, DataSource.MANUAL)
@@ -295,7 +315,12 @@ def sample_csv():
     writer = csv.writer(output)
     writer.writerow(CSV_FIELDS)
     # Use the first available asset; leave the id blank if setup is incomplete.
-    asset = Asset.query.first()
+    asset_query = Asset.query.order_by(Asset.id)
+    if current_user.role == Role.TECHNICIAN:
+        asset_query = asset_query.filter(
+            Asset.id.in_(assigned_asset_ids(current_user.id))
+        )
+    asset = asset_query.first()
     aid = asset.id if asset else ""
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     writer.writerows([
@@ -316,6 +341,8 @@ def sample_csv():
 @login_required
 def simulate():
     assets = Asset.query.order_by(Asset.asset_name).all()
+    if current_user.role == Role.TECHNICIAN:
+        assets = [asset for asset in assets if asset.id in assigned_asset_ids(current_user.id)]
     if request.method == "POST":
         asset_id = request.form.get("asset_id", type=int)
         mode = request.form.get("mode", Condition.NORMAL)
@@ -335,6 +362,9 @@ def simulate():
         if asset is None:
             flash("Unknown asset.", "danger")
             return render_template("sensors/simulate.html", assets=assets, Condition=Condition)
+        if current_user.role == Role.TECHNICIAN and asset.id not in assigned_asset_ids(current_user.id):
+            flash("Technicians may simulate readings only for assigned assets.", "danger")
+            return render_template("sensors/simulate.html", assets=assets, Condition=Condition)
 
         if mode not in Condition.ALL:
             flash("Invalid simulation mode.", "danger")
@@ -343,7 +373,12 @@ def simulate():
         recs = generate_readings(asset, mode, count)
         readings = []
         for rec in recs:
-            r = SensorReading(**rec)
+            cleaned, err = _validate_record(rec, DataSource.SIMULATOR)
+            if err:
+                flash(f"Simulator output failed validation: {err}", "danger")
+                return render_template("sensors/simulate.html", assets=assets, Condition=Condition), 400
+            cleaned["condition"] = mode
+            r = SensorReading(**cleaned)
             db.session.add(r)
             readings.append(r)
         db.session.commit()
@@ -369,19 +404,14 @@ def simulate():
 # ── JSON API ingestion ────────────────────────────────────────────────────────
 
 @sensors_bp.route("/api/ingest", methods=["POST"])
-@_require_api_auth
+@csrf.exempt
+@api_role_required(Role.ADMIN, Role.MAINTENANCE_MANAGER)
 def ingest():
     """Authenticated JSON endpoint for bulk sensor ingestion."""
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({"error": "No JSON body"}), 400
-
-    if isinstance(data, list):
-        records = data
-    elif isinstance(data, dict):
-        records = [data]
-    else:
-        return jsonify({"error": "JSON body must be an object or an array of objects"}), 400
+    data, error_response = api_payload()
+    if error_response:
+        return error_response
+    records = data if isinstance(data, list) else [data]
 
     created_readings, errors = [], []
 
@@ -407,4 +437,12 @@ def ingest():
         response["errors"] = errors
     if automation["warnings"]:
         response["automation_warnings"] = automation["warnings"]
-    return jsonify(response), 201 if created_readings else 400
+    if not created_readings:
+        return api_error(
+            "No sensor readings were accepted.",
+            400,
+            "validation_error",
+            data=response,
+            **response,
+        )
+    return api_success(response, 201, **response)

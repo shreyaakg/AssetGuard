@@ -5,6 +5,7 @@
 <div class="card" style="max-width:640px;">
   <div class="card-header"><span class="card-title">Work Order Details</span></div>
   <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <div class="field">
       <label>Title *</label>
       <input type="text" name="title" required value="{{ wo.title if wo else '' }}" />

@@ -1,5 +1,9 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
+from flask import Blueprint, abort, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
+from app import csrf
+from app.api.auth import api_role_required, api_payload
+from app.api.responses import api_error, api_success
+from app.auth.permissions import assigned_asset_ids
 from app.models.prediction import Prediction
 from app.models.asset import Asset
 from app.models.sensor import SensorReading
@@ -31,10 +35,14 @@ def index():
     page = request.args.get("page", 1, type=int)
     asset_id = request.args.get("asset_id", type=int)
     q = Prediction.query
+    assets = Asset.query.order_by(Asset.asset_name).all()
+    if current_user.role == Role.TECHNICIAN:
+        allowed_ids = assigned_asset_ids(current_user.id)
+        q = q.filter(Prediction.asset_id.in_(allowed_ids))
+        assets = [asset for asset in assets if asset.id in allowed_ids]
     if asset_id:
         q = q.filter_by(asset_id=asset_id)
     predictions = q.order_by(Prediction.predicted_at.desc()).paginate(page=page, per_page=20, error_out=False)
-    assets = Asset.query.order_by(Asset.asset_name).all()
     rul_results = {}
     for prediction in predictions.items:
         features = prediction.input_features if isinstance(prediction.input_features, dict) else {}
@@ -57,6 +65,8 @@ def index():
 @login_required
 def run(asset_id):
     """Run ML prediction for an asset using its latest sensor reading."""
+    if current_user.role == Role.TECHNICIAN and asset_id not in assigned_asset_ids(current_user.id):
+        abort(404)
     Asset.query.get_or_404(asset_id)
     reading = (SensorReading.query
                .filter_by(asset_id=asset_id)
@@ -113,15 +123,19 @@ def train():
 
 
 @predictions_bp.route("/api/predict", methods=["POST"])
+@csrf.exempt
+@api_role_required(Role.ADMIN, Role.MAINTENANCE_MANAGER)
 def api_predict():
     """JSON endpoint for predictions from a supplied sensor feature object."""
     from app.ml.engine import models_trained, predict
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({"error": "No JSON body"}), 400
+    data, error_response = api_payload()
+    if error_response:
+        return error_response
+    if not isinstance(data, dict):
+        return api_error("Prediction payload must be a JSON object.", 400, "invalid_payload")
     try:
         training_data = None if models_trained() else _sensor_training_data()
         result = predict(data, training_data)
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    return jsonify(result), 200
+        return api_error(str(exc), 400, "validation_error")
+    return api_success(result, 200, **result)

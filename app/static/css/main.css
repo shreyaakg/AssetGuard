@@ -89,6 +89,15 @@ body {
 
 .sidebar-footer a { color: #94a3b8; text-decoration: none; }
 .sidebar-footer a:hover { color: #fff; }
+.sidebar-signout {
+  color: #94a3b8;
+  background: none;
+  border: 0;
+  padding: .3rem 0 0;
+  font: inherit;
+  cursor: pointer;
+}
+.sidebar-signout:hover { color: #fff; }
 
 /* ── Main content ── */
 .main {
@@ -370,4 +379,46 @@ select.form-control, .field select { cursor: pointer; }
   .dashboard-line-wrap {
     height: 230px;
   }
+}
+
+@media (max-width: 760px) {
+  body { display: block; }
+
+  .sidebar {
+    position: relative;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .sidebar-section { display: none; }
+  .sidebar-footer {
+    display: block;
+    padding: .4rem 1rem;
+    text-align: right;
+  }
+
+  .sidebar nav {
+    display: flex;
+    overflow-x: auto;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+
+  .sidebar nav a {
+    flex: 0 0 auto;
+    padding: .65rem .85rem;
+    white-space: nowrap;
+  }
+
+  .main {
+    margin-left: 0;
+    min-height: calc(100vh - 110px);
+  }
+
+  .topbar { padding: .75rem 1rem; flex-wrap: wrap; gap: .5rem; }
+  .content { padding: 1rem; }
+  .form-row { grid-template-columns: 1fr; }
+  .card { overflow-x: auto; }
+  .table-wrap { max-width: 100%; }
+  table { min-width: 620px; }
 }

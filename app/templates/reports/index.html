@@ -9,11 +9,13 @@
   <table>
     <thead><tr><th>Report</th><th>Description</th><th></th></tr></thead>
     <tbody>
+      {% if current_user.role in ['admin', 'maintenance_manager'] %}
       <tr>
         <td><strong>Summary Report</strong></td>
         <td>Asset counts, open alerts, work orders and recent activity.</td>
         <td><a href="{{ url_for('reports.summary_pdf') }}" class="btn btn-primary btn-sm">⬇ Download PDF</a></td>
       </tr>
+      {% endif %}
       <tr>
         <td><strong>Individual Asset Report</strong></td>
         <td>Asset health, sensor readings, predictions and maintenance activity.</td>

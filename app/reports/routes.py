@@ -3,7 +3,9 @@ from datetime import datetime, timezone
 from html import escape
 import math
 from flask import Blueprint, abort, render_template, send_file, request
-from flask_login import login_required
+from flask_login import current_user, login_required
+from app.auth.permissions import MANAGER_ROLES, assigned_asset_ids, require_asset_access
+from app.models.user import Role
 from app.models.asset import Asset, AssetStatus
 from app.models.alert import Alert, AlertStatus
 from app.models.work_order import WorkOrder, WorkOrderStatus
@@ -31,13 +33,18 @@ def _table_style(header_color="#1a56db"):
 @reports_bp.route("/")
 @login_required
 def index():
-    assets = Asset.query.order_by(Asset.asset_name).all()
+    assets_query = Asset.query.order_by(Asset.asset_name)
+    if current_user.role == Role.TECHNICIAN:
+        assets_query = assets_query.filter(Asset.id.in_(assigned_asset_ids(current_user.id)))
+    assets = assets_query.all()
     return render_template("reports/index.html", assets=assets)
 
 
 @reports_bp.route("/summary/pdf")
 @login_required
 def summary_pdf():
+    if current_user.role not in MANAGER_ROLES:
+        abort(403)
     from reportlab.lib.pagesizes import A4
     from reportlab.lib import colors
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
@@ -154,6 +161,7 @@ def asset_pdf():
     if asset_id is None:
         abort(400, description="Select an asset to generate its report.")
     asset = Asset.query.get_or_404(asset_id)
+    require_asset_access(asset.id)
 
     buf = BytesIO()
     doc = SimpleDocTemplate(
@@ -289,17 +297,18 @@ def asset_pdf():
     ).limit(10).all()
     elements.append(Paragraph("Recent Alerts", styles["Heading2"]))
     if alerts:
-        alert_rows = [["Title", "Severity", "Status", "Created"]]
+        alert_rows = [["Title", "Severity", "Status", "Occurrences", "Created"]]
         alert_rows.extend([
             [
                 _display(alert.title),
                 _display(alert.severity),
                 _display(alert.status),
+                str(alert.occurrence_count),
                 alert.created_at.strftime("%Y-%m-%d") if alert.created_at else "Unknown",
             ]
             for alert in alerts
         ])
-        elements.append(_report_table(alert_rows, [210, 85, 100, 120], "#1a56db", styles))
+        elements.append(_report_table(alert_rows, [175, 70, 80, 65, 110], "#1a56db", styles))
     else:
         elements.append(Paragraph("No alerts recorded for this asset.", styles["BodyText"]))
     elements.append(Spacer(1, 12))

@@ -1,14 +1,17 @@
 import os
-from flask import Flask
+from flask import Flask, render_template, request
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from flask_login import LoginManager
+from flask_wtf.csrf import CSRFError, CSRFProtect
+from werkzeug.exceptions import HTTPException
 
 from config import config
 
 db = SQLAlchemy()
 migrate = Migrate()
 login_manager = LoginManager()
+csrf = CSRFProtect()
 login_manager.login_view = "auth.login"
 login_manager.login_message_category = "info"
 
@@ -23,16 +26,62 @@ def create_app(config_name: str = None) -> Flask:
 
     cfg = config.get(config_name, config["default"])
     cfg_instance = cfg()
+    if config_name != "testing":
+        secret_key = os.environ.get("SECRET_KEY", "").strip()
+        if (
+            len(secret_key) < 32
+            or any(marker in secret_key.lower() for marker in ("change-this", "replace-with", "your-secret"))
+        ):
+            raise RuntimeError(
+                "Set SECRET_KEY to a private random value of at least 32 characters."
+            )
+        cfg_instance.SECRET_KEY = secret_key
+        for key_name in ("ADMIN_SETUP_KEY", "API_AUTH_TOKEN"):
+            configured_value = os.environ.get(key_name, "").strip()
+            if configured_value and (
+                len(configured_value) < 32
+                or "replace-with" in configured_value.lower()
+            ):
+                raise RuntimeError(
+                    f"{key_name} must be a private random value of at least 32 characters."
+                )
     flask_app.config.from_object(cfg_instance)
     flask_app.config["SQLALCHEMY_DATABASE_URI"] = cfg_instance.SQLALCHEMY_DATABASE_URI
+    from app.sensors.validation import validate_sensor_ranges_configuration
+    validate_sensor_ranges_configuration(flask_app.config.get("SENSOR_RANGES_JSON", ""))
 
     # Extensions
     db.init_app(flask_app)
     migrate.init_app(flask_app, db)
     login_manager.init_app(flask_app)
+    csrf.init_app(flask_app)
+
+    @flask_app.errorhandler(CSRFError)
+    def handle_csrf_error(error):
+        flask_app.logger.info("Rejected request with invalid CSRF token: %s", error.description)
+        return "Your session token expired or was invalid. Reload the page and retry.", 400
+
+    @flask_app.errorhandler(HTTPException)
+    def handle_http_error(error):
+        if request.path.startswith(("/api/", "/sensors/api/", "/predictions/api/")):
+            from app.api.responses import api_error
+
+            return api_error(
+                error.description or error.name,
+                error.code or 500,
+                error.name.lower().replace(" ", "_"),
+            )
+        return render_template(
+            "shared/error.html",
+            status_code=error.code or 500,
+            error_name=error.name,
+            message=error.description or "The request could not be completed.",
+        ), error.code or 500
 
     # Register blueprints
     _register_blueprints(flask_app)
+    from app.cli import register_cli
+    register_cli(flask_app)
 
     # Import all models then create tables (safe — skips existing tables)
     with flask_app.app_context():

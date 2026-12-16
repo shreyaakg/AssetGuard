@@ -26,10 +26,12 @@ def clean_db(db):
     db.session.remove()
     # Delete in FK-safe order
     from app.models.work_order import WorkOrder
+    from app.models.alert import AlertOccurrence
     from app.models.alert import Alert
     from app.models.sensor import SensorReading
     from app.models.prediction import Prediction
     WorkOrder.query.delete()
+    AlertOccurrence.query.delete()
     Alert.query.delete()
     SensorReading.query.delete()
     Prediction.query.delete()

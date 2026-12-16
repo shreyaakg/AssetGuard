@@ -39,6 +39,7 @@
     </div>
     <div style="padding:.5rem 1rem;">
       <form method="POST" action="{{ url_for('predictions.run', asset_id=asset.id) }}" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <button type="submit" class="btn btn-primary btn-sm">Run ML Prediction</button>
       </form>
     </div>

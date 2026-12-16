@@ -52,7 +52,8 @@
     </div>
 
     <div class="alert alert-info">
-      This page is only available when no admin account exists. Set the <code>ADMIN_SETUP_KEY</code> environment variable (default: <code>assetguard-setup</code>).
+      This page is only available when no admin account exists. Configure a private
+      <code>ADMIN_SETUP_KEY</code> environment variable before using this page.
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -64,10 +65,11 @@
     {% endwith %}
 
     <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <div class="field">
         <label>Setup Key *</label>
         <input type="password" name="setup_key" required />
-        <p class="hint">Set via ADMIN_SETUP_KEY env var (default: assetguard-setup)</p>
+        <p class="hint">The setup key must be configured by the administrator.</p>
       </div>
       <div class="field">
         <label>Full Name *</label>
