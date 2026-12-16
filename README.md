@@ -25,6 +25,13 @@ equipment inspections or manufacturer guidance.
   occurrence tracking.
 - Dashboard charts, building summaries, maintenance schedules and PDF reports.
 
+## Submission documents
+
+- [Design document](docs/DESIGN_DOCUMENT.md): architecture, data model,
+  permissions, business rules, security and test results.
+- [AI model notes](docs/AI_MODEL_NOTES.md): model workflow, evaluation,
+  synthetic-data caveats and RUL heuristic.
+
 ## Architecture and technology
 
 - **Python 3.11+** provides the application runtime and ecosystem for the
@@ -359,7 +366,7 @@ Tests use in-memory SQLite and do not modify the development database:
 .\.venv\Scripts\python.exe -m pytest -q --tb=short
 ```
 
-Recorded full-suite result: **167 passed** (43 deprecation warnings), run with
+Recorded full-suite result: **167 passed, 0 failed** (43 deprecation warnings), run with
 `.\venv\Scripts\python.exe -m pytest -q --tb=short`. That result reflects the
 test run performed before the current documentation-only update; the suite was
 not rerun for this README change.
