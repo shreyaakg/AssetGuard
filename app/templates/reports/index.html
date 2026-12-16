@@ -14,7 +14,26 @@
         <td>Asset counts, open alerts, work orders and recent activity.</td>
         <td><a href="{{ url_for('reports.summary_pdf') }}" class="btn btn-primary btn-sm">⬇ Download PDF</a></td>
       </tr>
+      <tr>
+        <td><strong>Individual Asset Report</strong></td>
+        <td>Asset health, sensor readings, predictions and maintenance activity.</td>
+        <td>
+          <form method="GET" action="{{ url_for('reports.asset_pdf') }}" style="display:flex;gap:.5rem;align-items:center;">
+            <label for="report-asset">Asset</label>
+            <select id="report-asset" name="asset_id" required style="width:auto;min-width:220px;" {% if not assets %}disabled{% endif %}>
+              <option value="">Select asset</option>
+              {% for asset in assets %}
+              <option value="{{ asset.id }}">{{ asset.asset_name }} ({{ asset.asset_code }})</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm" {% if not assets %}disabled{% endif %}>Download PDF</button>
+          </form>
+        </td>
+      </tr>
     </tbody>
   </table>
+  {% if not assets %}
+  <p class="text-muted" style="margin-top:1rem;">Add an asset before generating an individual report.</p>
+  {% endif %}
 </div>
 {% endblock %}

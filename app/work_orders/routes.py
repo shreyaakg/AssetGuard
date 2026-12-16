@@ -1,6 +1,9 @@
 from datetime import datetime, timezone
-from flask import Blueprint, render_template, redirect, url_for, flash, request
+import math
+from flask import Blueprint, abort, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
+from flask_wtf.csrf import generate_csrf, validate_csrf
+from wtforms.validators import ValidationError
 from app import db
 from app.models.work_order import WorkOrder, WorkOrderStatus, WorkOrderPriority
 from app.models.asset import Asset
@@ -28,7 +31,14 @@ def index():
 @login_required
 def detail(wo_id):
     wo = WorkOrder.query.get_or_404(wo_id)
-    return render_template("work_orders/detail.html", wo=wo)
+    progress_csrf_token = None
+    if current_user.role == Role.TECHNICIAN and wo.assigned_to_id == current_user.id:
+        progress_csrf_token = generate_csrf()
+    return render_template(
+        "work_orders/detail.html",
+        wo=wo,
+        progress_csrf_token=progress_csrf_token,
+    )
 
 
 @work_orders_bp.route("/new", methods=["GET", "POST"])
@@ -99,3 +109,61 @@ def edit(wo_id):
     return render_template("work_orders/form.html", wo=wo, assets=assets,
                            technicians=technicians, priorities=WorkOrderPriority.__dict__,
                            statuses=WorkOrderStatus.__dict__)
+
+
+@work_orders_bp.route("/<int:wo_id>/progress", methods=["POST"])
+@login_required
+def update_progress(wo_id):
+    if current_user.role != Role.TECHNICIAN:
+        abort(403)
+
+    wo = WorkOrder.query.filter_by(
+        id=wo_id,
+        assigned_to_id=current_user.id,
+    ).first_or_404()
+
+    try:
+        validate_csrf(request.form.get("csrf_token"))
+    except ValidationError:
+        abort(400, description="Invalid or missing CSRF token.")
+
+    allowed_transitions = {
+        WorkOrderStatus.OPEN: {
+            WorkOrderStatus.OPEN,
+            WorkOrderStatus.IN_PROGRESS,
+        },
+        WorkOrderStatus.IN_PROGRESS: {
+            WorkOrderStatus.IN_PROGRESS,
+            WorkOrderStatus.COMPLETED,
+        },
+        WorkOrderStatus.COMPLETED: {WorkOrderStatus.COMPLETED},
+    }
+    allowed_statuses = allowed_transitions.get(wo.status, {wo.status})
+    status = request.form.get("status", "")
+    if status not in allowed_statuses:
+        abort(400, description="Invalid work order status transition.")
+
+    notes = request.form.get("notes", "")
+    if len(notes) > 10000:
+        abort(400, description="Maintenance notes must be 10,000 characters or fewer.")
+
+    actual_hours_raw = request.form.get("actual_hours", "").strip()
+    if actual_hours_raw:
+        try:
+            actual_hours = float(actual_hours_raw)
+        except (TypeError, ValueError, OverflowError):
+            abort(400, description="Actual working hours must be a non-negative number.")
+        if not math.isfinite(actual_hours) or actual_hours < 0:
+            abort(400, description="Actual working hours must be a non-negative number.")
+    else:
+        actual_hours = None
+
+    wo.status = status
+    wo.notes = notes.strip()
+    wo.actual_hours = actual_hours
+    if status == WorkOrderStatus.COMPLETED and wo.completed_date is None:
+        wo.completed_date = datetime.now(timezone.utc)
+
+    db.session.commit()
+    flash("Work order progress updated.", "success")
+    return redirect(url_for("work_orders.detail", wo_id=wo.id))

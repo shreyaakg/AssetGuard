@@ -24,5 +24,39 @@
   {% if wo.notes %}
   <p><strong>Notes:</strong><br/>{{ wo.notes }}</p>
   {% endif %}
+  {% if current_user.role == 'technician' and wo.assigned_to_id == current_user.id %}
+  <div style="border-top:1px solid var(--border);margin-top:1.25rem;padding-top:1.25rem;max-width:560px;">
+    <h3 style="font-size:1rem;margin-bottom:.75rem;">Update Work Progress</h3>
+    <form method="POST" action="{{ url_for('work_orders.update_progress', wo_id=wo.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ progress_csrf_token }}" />
+      <div class="field">
+        <label for="progress-status">Status</label>
+        <select id="progress-status" name="status" required>
+          {% if wo.status == 'open' %}
+          <option value="open" selected>Open</option>
+          <option value="in_progress">In Progress</option>
+          {% elif wo.status == 'in_progress' %}
+          <option value="in_progress" selected>In Progress</option>
+          <option value="completed">Completed</option>
+          {% elif wo.status == 'completed' %}
+          <option value="completed" selected>Completed</option>
+          {% else %}
+          <option value="{{ wo.status }}" selected>{{ wo.status | replace('_', ' ') | title }}</option>
+          {% endif %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="progress-actual-hours">Actual Working Hours</label>
+        <input id="progress-actual-hours" type="number" name="actual_hours"
+               min="0" step="0.1" value="{{ wo.actual_hours if wo.actual_hours is not none else '' }}" />
+      </div>
+      <div class="field">
+        <label for="progress-notes">Maintenance Notes</label>
+        <textarea id="progress-notes" name="notes" rows="3" maxlength="10000">{{ wo.notes or '' }}</textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">Update Progress</button>
+    </form>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

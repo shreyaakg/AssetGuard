@@ -22,21 +22,68 @@
     </select>
   </form>
 
+  {% if model_info %}
+  <div style="padding:.75rem 1rem;">
+    <strong>Random Forest holdout test accuracy:</strong>
+    {{ "%.1f%%"|format(model_info.test_accuracy * 100) }}
+    <span class="text-muted">{{ model_info.source_description }}</span>
+  </div>
+  {% else %}
+  <p class="text-muted" style="padding:.75rem 1rem;">
+    No classifier has been trained yet. The first prediction will train on labeled
+    synthetic sensor data if there are not enough labeled readings.
+  </p>
+  {% endif %}
+  <p class="text-muted" style="padding:0 1rem .75rem;">
+    Estimated RUL is a heuristic planning estimate: 365 × (1 − failure probability)
+    days. It requires at least three valid sensor measurements and is not a measured equipment lifetime.
+  </p>
+
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>Asset</th><th>Type</th><th>Value</th><th>Confidence</th><th>Model Ver.</th><th>Date</th></tr>
+        <tr>
+          <th>Asset</th><th>Health Score</th><th>Estimated Failure Probability</th>
+          <th>Estimated RUL</th><th>Maintenance Recommendation</th><th>Explanation</th>
+          <th>Test Accuracy</th><th>Confidence</th><th>Model</th><th>Date</th>
+        </tr>
       </thead>
       <tbody>
         {% for p in predictions.items %}
+        {% set details = p.input_features.get('prediction', {}) if p.input_features else {} %}
+        {% set rul = rul_results.get(p.id, {}) %}
         <tr>
           <td><a href="{{ url_for('assets.detail', asset_id=p.asset_id) }}">{{ p.asset.asset_name }}</a></td>
-          <td>{{ p.prediction_type | replace('_', ' ') | title }}</td>
           <td>
-            {% if p.prediction_type == 'rul' %}
-              {{ p.predicted_value }} days
+            {% if details.get('health_score') is not none %}
+              {{ details.get('health_score') }}/100
             {% else %}
+              —
+            {% endif %}
+          </td>
+          <td>
+            {% if p.prediction_type == 'failure_probability' and p.predicted_value is not none %}
               {{ "%.1f%%"|format(p.predicted_value * 100) }}
+            {% elif p.prediction_type == 'rul' %}
+              RUL: {{ p.predicted_value }} days
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td>
+            {% if rul.get('estimated_rul_days') is not none %}
+              ~{{ "%.1f"|format(rul.get('estimated_rul_days')) }} days (estimate)
+            {% else %}
+              Not estimated
+            {% endif %}
+          </td>
+          <td>{{ rul.get('maintenance_recommendation', '—') }}</td>
+          <td>{{ details.get('explanation', '—') }}</td>
+          <td>
+            {% if details.get('test_accuracy') is not none %}
+              {{ "%.1f%%"|format(details.get('test_accuracy') * 100) }}
+            {% else %}
+              —
             {% endif %}
           </td>
           <td>{{ "%.0f%%"|format(p.confidence_score * 100) if p.confidence_score else '—' }}</td>
@@ -44,7 +91,7 @@
           <td>{{ p.predicted_at.strftime('%Y-%m-%d %H:%M') }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="text-muted">No predictions yet. Run a prediction from an asset's detail page.</td></tr>
+        <tr><td colspan="10" class="text-muted">No predictions yet. Run a prediction from an asset's detail page.</td></tr>
         {% endfor %}
       </tbody>
     </table>

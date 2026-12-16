@@ -5,41 +5,81 @@
 <div class="card">
   <div class="card-header">
     <span class="card-title">Sensor Readings</span>
-    <a href="{{ url_for('sensors.create') }}" class="btn btn-primary btn-sm">+ Add Reading</a>
+    <div style="display:flex;gap:.5rem;">
+      <a href="{{ url_for('sensors.create') }}" class="btn btn-primary btn-sm">+ Add Reading</a>
+      <a href="{{ url_for('sensors.upload') }}" class="btn btn-secondary btn-sm">⬆ Upload CSV</a>
+      <a href="{{ url_for('sensors.simulate') }}" class="btn btn-secondary btn-sm">🔬 Simulate</a>
+      <a href="{{ url_for('sensors.sample_csv') }}" class="btn btn-secondary btn-sm">⬇ Sample CSV</a>
+    </div>
   </div>
-  <form method="GET" style="padding:.75rem 1rem;display:flex;gap:.75rem;align-items:center;">
-    <label>Filter by asset:</label>
+
+  <form method="GET" style="padding:.75rem 1rem;display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;">
+    <label>Asset:</label>
     <select name="asset_id" onchange="this.form.submit()">
       <option value="">All Assets</option>
       {% for a in assets %}
       <option value="{{ a.id }}" {{ 'selected' if a.id == asset_id }}>{{ a.asset_name }}</option>
       {% endfor %}
     </select>
+    <label>Condition:</label>
+    <select name="condition" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for c in Condition.ALL %}
+      <option value="{{ c }}" {{ 'selected' if c == condition }}>{{ c | title }}</option>
+      {% endfor %}
+    </select>
+    <label>Source:</label>
+    <select name="source" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for s in DataSource.ALL %}
+      <option value="{{ s }}" {{ 'selected' if s == source }}>{{ s | title }}</option>
+      {% endfor %}
+    </select>
   </form>
+
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Asset</th><th>Timestamp</th><th>Temp (°C)</th><th>Vibration</th><th>Pressure</th><th>Current (A)</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Asset</th><th>Timestamp</th><th>Temp (°C)</th><th>Vibration</th>
+          <th>Pressure</th><th>Current (A)</th><th>Power (kW)</th><th>Op. Hours</th>
+          <th>Source</th><th>Condition</th>
+        </tr>
+      </thead>
       <tbody>
         {% for r in readings.items %}
         <tr>
           <td><a href="{{ url_for('assets.detail', asset_id=r.asset_id) }}">{{ r.asset.asset_name }}</a></td>
           <td>{{ r.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
-          <td>{{ r.temperature }}</td>
-          <td>{{ r.vibration }}</td>
-          <td>{{ r.pressure }}</td>
-          <td>{{ r.current }}</td>
+          <td>{{ r.temperature if r.temperature is not none else '—' }}</td>
+          <td>{{ r.vibration if r.vibration is not none else '—' }}</td>
+          <td>{{ r.pressure if r.pressure is not none else '—' }}</td>
+          <td>{{ r.current if r.current is not none else '—' }}</td>
+          <td>{{ r.power_consumption if r.power_consumption is not none else '—' }}</td>
+          <td>{{ r.operating_hours if r.operating_hours is not none else '—' }}</td>
+          <td><span class="badge badge-{{ r.data_source }}">{{ r.data_source }}</span></td>
+          <td>
+            {% if r.condition == 'critical' %}
+              <span class="badge badge-critical">Critical</span>
+            {% elif r.condition == 'warning' %}
+              <span class="badge badge-degraded">Warning</span>
+            {% else %}
+              <span class="badge badge-operational">Normal</span>
+            {% endif %}
+          </td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="text-muted">No readings found.</td></tr>
+        <tr><td colspan="10" class="text-muted">No readings found.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+
   {% if readings.pages > 1 %}
   <div style="padding:.75rem 1rem;">
-    {% if readings.has_prev %}<a href="?page={{ readings.prev_num }}&asset_id={{ asset_id or '' }}" class="btn btn-secondary btn-sm">← Prev</a>{% endif %}
+    {% if readings.has_prev %}<a href="?page={{ readings.prev_num }}&asset_id={{ asset_id or '' }}&condition={{ condition }}&source={{ source }}" class="btn btn-secondary btn-sm">← Prev</a>{% endif %}
     Page {{ readings.page }} of {{ readings.pages }}
-    {% if readings.has_next %}<a href="?page={{ readings.next_num }}&asset_id={{ asset_id or '' }}" class="btn btn-secondary btn-sm">Next →</a>{% endif %}
+    {% if readings.has_next %}<a href="?page={{ readings.next_num }}&asset_id={{ asset_id or '' }}&condition={{ condition }}&source={{ source }}" class="btn btn-secondary btn-sm">Next →</a>{% endif %}
   </div>
   {% endif %}
 </div>

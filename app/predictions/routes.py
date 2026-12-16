@@ -1,6 +1,5 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
 from flask_login import login_required, current_user
-from app import db
 from app.models.prediction import Prediction
 from app.models.asset import Asset
 from app.models.sensor import SensorReading
@@ -9,9 +8,26 @@ from app.models.user import Role
 predictions_bp = Blueprint("predictions", __name__)
 
 
+def _sensor_training_data():
+    import pandas as pd
+
+    readings = SensorReading.query.all()
+    return pd.DataFrame([{
+        "temperature": reading.temperature,
+        "vibration": reading.vibration,
+        "pressure": reading.pressure,
+        "current": reading.current,
+        "power_consumption": reading.power_consumption,
+        "operating_hours": reading.operating_hours,
+        "condition": reading.condition,
+    } for reading in readings])
+
+
 @predictions_bp.route("/")
 @login_required
 def index():
+    from app.ml.engine import estimate_rul, get_model_info
+
     page = request.args.get("page", 1, type=int)
     asset_id = request.args.get("asset_id", type=int)
     q = Prediction.query
@@ -19,16 +35,29 @@ def index():
         q = q.filter_by(asset_id=asset_id)
     predictions = q.order_by(Prediction.predicted_at.desc()).paginate(page=page, per_page=20, error_out=False)
     assets = Asset.query.order_by(Asset.asset_name).all()
+    rul_results = {}
+    for prediction in predictions.items:
+        features = prediction.input_features if isinstance(prediction.input_features, dict) else {}
+        saved_details = features.get("prediction", {})
+        if isinstance(saved_details, dict) and "estimated_rul_days" in saved_details:
+            rul_results[prediction.id] = saved_details
+        else:
+            failure_probability = (
+                prediction.predicted_value
+                if prediction.prediction_type == "failure_probability"
+                else None
+            )
+            rul_results[prediction.id] = estimate_rul(failure_probability, features)
     return render_template("predictions/index.html", predictions=predictions,
-                           assets=assets, asset_id=asset_id)
+                           assets=assets, asset_id=asset_id,
+                           model_info=get_model_info(), rul_results=rul_results)
 
 
 @predictions_bp.route("/run/<int:asset_id>", methods=["POST"])
 @login_required
 def run(asset_id):
     """Run ML prediction for an asset using its latest sensor reading."""
-    from app.ml.engine import predict
-    asset = Asset.query.get_or_404(asset_id)
+    Asset.query.get_or_404(asset_id)
     reading = (SensorReading.query
                .filter_by(asset_id=asset_id)
                .order_by(SensorReading.timestamp.desc())
@@ -37,24 +66,30 @@ def run(asset_id):
         flash("No sensor readings found for this asset.", "warning")
         return redirect(url_for("assets.detail", asset_id=asset_id))
 
-    features = {
-        "temperature": reading.temperature,
-        "vibration":   reading.vibration,
-        "pressure":    reading.pressure,
-        "current":     reading.current,
-    }
-    result = predict(features)
-    p = Prediction(
-        asset_id=asset_id,
-        prediction_type=result["prediction_type"],
-        predicted_value=result["predicted_value"],
-        confidence_score=result["confidence_score"],
-        model_version="1.0",
-        input_features=features,
+    from app.predictions.automation import process_sensor_reading
+    outcome = process_sensor_reading(reading, current_user.id)
+    if outcome["warning"]:
+        flash(outcome["warning"], "warning")
+        return redirect(url_for("assets.detail", asset_id=asset_id))
+
+    result = outcome["prediction"]
+    details = outcome["details"]
+    estimated_rul = details["estimated_rul_days"]
+    rul_summary = (
+        f"{estimated_rul:.1f} days"
+        if estimated_rul is not None
+        else "unavailable due to insufficient sensor data"
     )
-    db.session.add(p)
-    db.session.commit()
-    flash(f"Prediction complete: {result['prediction_type']} = {result['predicted_value']}", "success")
+    flash(
+        f"Prediction complete: health score {result['health_score']}/100, "
+        f"estimated failure probability {result['failure_probability']:.1%}, "
+        f"estimated RUL {rul_summary}. "
+        f"Asset status: {outcome['asset_status'] or 'unchanged because this reading is older'}. "
+        f"{'Alert created. ' if outcome['alert_created'] else ''}"
+        f"{'Critical work order created. ' if outcome['work_order_created'] else ''}"
+        f"Test accuracy {details['test_accuracy']:.1%}. {details['explanation']}",
+        "success",
+    )
     return redirect(url_for("assets.detail", asset_id=asset_id))
 
 
@@ -66,29 +101,27 @@ def train():
         return redirect(url_for("main.dashboard"))
     if request.method == "POST":
         from app.ml.engine import train as ml_train
-        import pandas as pd
-        readings = SensorReading.query.all()
-        if len(readings) < 10:
-            flash("Need at least 10 sensor readings to train.", "warning")
-            return redirect(url_for("predictions.train"))
-        df = pd.DataFrame([{
-            "temperature": r.temperature,
-            "vibration":   r.vibration,
-            "pressure":    r.pressure,
-            "current":     r.current,
-        } for r in readings])
-        result = ml_train(df)
-        flash(f"Model trained on {result['anomaly_samples']} samples.", "success")
+        result = ml_train(_sensor_training_data())
+        flash(
+            f"Random Forest trained on {result['training_samples']} training "
+            f"samples; holdout test accuracy {result['test_accuracy']:.1%}. "
+            f"{result['source_description']}",
+            "success",
+        )
         return redirect(url_for("predictions.index"))
     return render_template("predictions/train.html")
 
 
 @predictions_bp.route("/api/predict", methods=["POST"])
 def api_predict():
-    """JSON endpoint for external prediction requests."""
-    from app.ml.engine import predict
+    """JSON endpoint for predictions from a supplied sensor feature object."""
+    from app.ml.engine import models_trained, predict
     data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "No JSON body"}), 400
-    result = predict(data)
+    try:
+        training_data = None if models_trained() else _sensor_training_data()
+        result = predict(data, training_data)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     return jsonify(result), 200

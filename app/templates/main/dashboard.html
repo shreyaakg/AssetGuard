@@ -5,16 +5,24 @@
 {% block content %}
 <div class="stat-grid">
   <div class="stat-card">
-    <div class="stat-label">Total Assets</div>
+    <div class="stat-label">
+      {% if current_user.role == 'technician' %}Total Assets in Your Work Orders{% else %}Total Assets{% endif %}
+    </div>
     <div class="stat-value">{{ stats.total_assets }}</div>
   </div>
   <div class="stat-card danger">
-    <div class="stat-label">Critical Assets</div>
+    <div class="stat-label">
+      {% if current_user.role == 'technician' %}Critical Assigned Assets{% else %}Critical Assets{% endif %}
+    </div>
     <div class="stat-value">{{ stats.critical_assets }}</div>
   </div>
   <div class="stat-card warning">
-    <div class="stat-label">Open Alerts</div>
-    <div class="stat-value">{{ stats.open_alerts }}</div>
+    <div class="stat-label">
+      {% if current_user.role == 'technician' %}Active Alerts on Your Assets{% else %}Open Alerts{% endif %}
+    </div>
+    <div class="stat-value">
+      {% if current_user.role == 'technician' %}{{ stats.active_alerts }}{% else %}{{ stats.open_alerts }}{% endif %}
+    </div>
   </div>
   {% if stats.open_work_orders is defined %}
   <div class="stat-card info">
@@ -64,24 +72,83 @@
   {% endif %}
 </div>
 
-{% if building_summary is defined %}
-<div class="card" style="margin-bottom:1.5rem;">
+{% if building_summary is defined and building_summary is not none %}
+<section class="dashboard-analytics" aria-label="Asset health analytics">
+  <div class="card dashboard-chart-card">
+    <div class="card-header">
+      <div>
+        <span class="card-title">Asset Health</span>
+        <p class="dashboard-card-subtitle">Current status across all assets</p>
+      </div>
+    </div>
+    {% if chart_data.status_values | sum %}
+    <div class="dashboard-doughnut-wrap">
+      <canvas id="assetHealthChart" role="img" aria-label="Doughnut chart of healthy, warning and critical assets"></canvas>
+    </div>
+    {% else %}
+    <p class="dashboard-empty">No assets to summarize yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card dashboard-chart-card">
+    <div class="card-header">
+      <div>
+        <span class="card-title">Health by Building</span>
+        <p class="dashboard-card-subtitle">Asset status counts at each location</p>
+      </div>
+    </div>
+    {% if chart_data.building_labels %}
+    <div class="dashboard-bar-wrap">
+      <canvas id="buildingHealthChart" role="img" aria-label="Bar chart of asset health counts by building"></canvas>
+    </div>
+    {% else %}
+    <p class="dashboard-empty">No buildings to display yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card dashboard-chart-card dashboard-chart-wide">
+    <div class="card-header">
+      <div>
+        <span class="card-title">Recent Predicted Health</span>
+        <p class="dashboard-card-subtitle">Health scores from the latest saved predictions</p>
+      </div>
+    </div>
+    {% if chart_data.prediction_labels %}
+    <div class="dashboard-line-wrap">
+      <canvas id="predictionHealthChart" role="img" aria-label="Line chart of recent predicted asset health scores"></canvas>
+    </div>
+    {% else %}
+    <p class="dashboard-empty">No prediction scores available yet.</p>
+    {% endif %}
+  </div>
+</section>
+
+<div class="card dashboard-summary-card">
   <div class="card-header">
-    <span class="card-title">Buildings Overview</span>
+    <div>
+      <span class="card-title">Building Health Summary</span>
+      <p class="dashboard-card-subtitle">Live asset counts by building</p>
+    </div>
     <a href="{{ url_for('buildings.index') }}" class="btn btn-secondary btn-sm">View all</a>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Building</th><th>Total Assets</th><th>Critical</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Building</th><th>Total Assets</th><th>Healthy</th><th>Warning</th><th>Critical</th>
+        </tr>
+      </thead>
       <tbody>
         {% for row in building_summary %}
         <tr>
           <td><a href="{{ url_for('buildings.detail', building_id=row.building.id) }}">{{ row.building.building_name }}</a></td>
           <td>{{ row.total }}</td>
-          <td>{% if row.critical > 0 %}<span class="badge badge-critical">{{ row.critical }}</span>{% else %}0{% endif %}</td>
+          <td><span class="badge badge-healthy">{{ row.healthy }}</span></td>
+          <td><span class="badge badge-warning">{{ row.warning }}</span></td>
+          <td><span class="badge badge-critical">{{ row.critical }}</span></td>
         </tr>
         {% else %}
-        <tr><td colspan="3" class="text-muted">No buildings yet.</td></tr>
+        <tr><td colspan="5" class="text-muted">No buildings yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -89,10 +156,12 @@
 </div>
 {% endif %}
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+<div class="dashboard-activity-grid">
   <div class="card">
     <div class="card-header">
-      <span class="card-title">Recent Alerts</span>
+      <span class="card-title">
+        {% if current_user.role == 'technician' %}Alerts for My Assigned Assets{% else %}Recent Alerts{% endif %}
+      </span>
       <a href="{{ url_for('alerts.index') }}" class="btn btn-secondary btn-sm">View all</a>
     </div>
     {% if recent_alerts %}
@@ -103,8 +172,8 @@
           {% for a in recent_alerts %}
           <tr>
             <td><a href="{{ url_for('alerts.detail', alert_id=a.id) }}">{{ a.title }}</a></td>
-            <td><span class="badge badge-{{ a.severity }}">{{ a.severity }}</span></td>
-            <td><span class="badge badge-{{ a.status }}">{{ a.status }}</span></td>
+            <td><span class="badge badge-{{ a.severity }}">{{ a.severity | title }}</span></td>
+            <td><span class="badge badge-{{ a.status }}">{{ a.status | replace('_',' ') | title }}</span></td>
           </tr>
           {% endfor %}
         </tbody>
@@ -141,4 +210,94 @@
     {% endif %}
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if chart_data is defined and chart_data is not none %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const dashboardChartData = {{ chart_data | tojson }};
+  const chartFont = { family: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" };
+
+  const assetHealthCanvas = document.getElementById("assetHealthChart");
+  if (assetHealthCanvas) {
+    new Chart(assetHealthCanvas, {
+      type: "doughnut",
+      data: {
+        labels: dashboardChartData.status_labels,
+        datasets: [{
+          data: dashboardChartData.status_values,
+          backgroundColor: ["#16a36a", "#e7a12b", "#df4f59"],
+          borderColor: "#ffffff",
+          borderWidth: 4,
+          hoverOffset: 7
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "68%",
+        plugins: {
+          legend: { position: "bottom", labels: { usePointStyle: true, padding: 22, font: chartFont } }
+        }
+      }
+    });
+  }
+
+  const buildingHealthCanvas = document.getElementById("buildingHealthChart");
+  if (buildingHealthCanvas) {
+    new Chart(buildingHealthCanvas, {
+      type: "bar",
+      data: {
+        labels: dashboardChartData.building_labels,
+        datasets: [
+          { label: "Healthy", data: dashboardChartData.building_healthy, backgroundColor: "#16a36a", borderRadius: 5 },
+          { label: "Warning", data: dashboardChartData.building_warning, backgroundColor: "#e7a12b", borderRadius: 5 },
+          { label: "Critical", data: dashboardChartData.building_critical, backgroundColor: "#df4f59", borderRadius: 5 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display: false }, ticks: { font: chartFont } },
+          y: { stacked: true, beginAtZero: true, ticks: { precision: 0, font: chartFont }, grid: { color: "#edf0f4" } }
+        },
+        plugins: {
+          legend: { position: "bottom", labels: { usePointStyle: true, padding: 22, font: chartFont } }
+        }
+      }
+    });
+  }
+
+  const predictionHealthCanvas = document.getElementById("predictionHealthChart");
+  if (predictionHealthCanvas) {
+    new Chart(predictionHealthCanvas, {
+      type: "line",
+      data: {
+        labels: dashboardChartData.prediction_labels,
+        datasets: [{
+          label: "Health score",
+          data: dashboardChartData.prediction_scores,
+          borderColor: "#396bd6",
+          backgroundColor: "rgba(57, 107, 214, .12)",
+          fill: true,
+          tension: .35,
+          pointRadius: 4,
+          pointHoverRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { min: 0, max: 100, ticks: { stepSize: 20, font: chartFont }, grid: { color: "#edf0f4" } },
+          x: { ticks: { maxRotation: 35, minRotation: 0, font: chartFont }, grid: { display: false } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+</script>
+{% endif %}
 {% endblock %}

@@ -4,12 +4,12 @@
 {% block content %}
 <div class="card" style="max-width:560px;">
   <div class="card-header">
-    <span class="card-title">Train Anomaly / RUL Model</span>
+    <span class="card-title">Train Failure-Risk Classifier</span>
   </div>
   <p style="margin-bottom:1rem;color:var(--muted);font-size:.9rem;">
-    This will train an IsolationForest anomaly detector (and a RUL regressor if
-    <code>rul_days</code> data is available) using all sensor readings in the database.
-    At least 10 readings are required.
+    Train a reproducible Random Forest classifier using labeled sensor readings.
+    When there are not enough labeled examples of both normal and critical readings,
+    the trainer uses clearly marked synthetic data and reports its holdout test accuracy.
   </p>
   <form method="POST">
     <button type="submit" class="btn btn-primary">Start Training</button>

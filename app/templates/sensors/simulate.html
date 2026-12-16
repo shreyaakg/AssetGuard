@@ -1,0 +1,36 @@
+{% extends "shared/base.html" %}
+{% block title %}Sensor Simulator — AssetGuard{% endblock %}
+{% block page_title %}Sensor Simulator{% endblock %}
+{% block content %}
+<div class="card" style="max-width:480px;">
+  <div class="card-header"><span class="card-title">Generate Simulated Readings</span></div>
+  <form method="POST">
+    <div class="field">
+      <label>Asset *</label>
+      <select name="asset_id" required>
+        <option value="">— Select Asset —</option>
+        {% for a in assets %}
+        <option value="{{ a.id }}">{{ a.asset_name }} ({{ a.asset_type }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Simulation Mode *</label>
+      <select name="mode" required>
+        <option value="{{ Condition.NORMAL }}">Normal — healthy operating range</option>
+        <option value="{{ Condition.WARNING }}">Warning — elevated / degraded</option>
+        <option value="{{ Condition.CRITICAL }}">Critical — fault / failure range</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Number of Readings (1–200)</label>
+      <input type="number" name="count" value="10" min="1" max="200" required />
+    </div>
+    <p class="text-muted" style="font-size:.82rem;margin-bottom:1rem;">
+      Readings are spread evenly over the last 60 minutes and tagged as <em>simulator</em> source.
+    </p>
+    <button type="submit" class="btn btn-primary">Generate</button>
+    <a href="{{ url_for('sensors.index') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}

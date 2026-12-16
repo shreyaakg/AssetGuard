@@ -1,0 +1,21 @@
+{% extends "shared/base.html" %}
+{% block title %}Upload Sensor CSV — AssetGuard{% endblock %}
+{% block page_title %}Upload Sensor CSV{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;">
+  <div class="card-header"><span class="card-title">Upload CSV</span></div>
+  <form method="POST" enctype="multipart/form-data">
+    <div class="field">
+      <label>CSV File *</label>
+      <input type="file" name="csv_file" accept=".csv" required style="padding:.4rem 0;" />
+    </div>
+    <p class="text-muted" style="font-size:.82rem;margin-bottom:1rem;">
+      Required columns: <code>asset_id, timestamp, temperature, vibration, pressure, current, power_consumption, operating_hours</code><br/>
+      Timestamps must be ISO-8601 and within the last {{ max_delay_hours or 24 }} hours.
+      <a href="{{ url_for('sensors.sample_csv') }}">Download sample CSV</a>
+    </p>
+    <button type="submit" class="btn btn-primary">Import</button>
+    <a href="{{ url_for('sensors.index') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}
