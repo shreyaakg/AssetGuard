@@ -4,6 +4,15 @@ AssetGuard is a Flask application for building-asset inventory, sensor ingestion
 predictive health monitoring, alerts, maintenance work orders and PDF reporting.
 It uses SQLite by default and has no external AI-service dependency.
 
+## Problem statement
+
+Building operators often manage equipment condition, sensor data and maintenance
+actions across separate records and workflows. AssetGuard brings asset
+registration, readings, health predictions, alerts and maintenance follow-up
+together so authorized staff can review current conditions and act from one
+application. Predictions support maintenance decisions; they do not replace
+equipment inspections or manufacturer guidance.
+
 ## Features
 
 - Role-aware sign-in for Admin, Maintenance Manager and Technician.
@@ -18,11 +27,126 @@ It uses SQLite by default and has no external AI-service dependency.
 
 ## Architecture and technology
 
-- Python 3.11 or newer, Flask application factory and feature blueprints.
-- SQLAlchemy ORM with SQLite (development database at `instance/assetguard.db`).
-- Flask-Login, Werkzeug password hashing and Flask-WTF CSRF protection.
-- scikit-learn Random Forest, pandas, NumPy and joblib.
-- ReportLab PDF generation; Chart.js is loaded by the dashboard template.
+- **Python 3.11+** provides the application runtime and ecosystem for the
+  server-side application and data tools.
+- **Flask** provides a small application-factory architecture with feature
+  blueprints, keeping routes grouped by domain without a heavyweight framework.
+- **Jinja, HTML and CSS** render the existing server-side pages and responsive
+  dashboard; **Chart.js** supplies dashboard visualizations in the browser.
+- **SQLAlchemy and SQLite** provide relational models and a simple local
+  database that can be initialized without a separate database service.
+- **Flask-Login, Werkzeug and Flask-WTF** provide session authentication,
+  password hashing and browser-form CSRF protection.
+- **pandas and NumPy** support feature/data handling; **scikit-learn** provides
+  the local Random Forest classifier, and **joblib** saves and loads its model
+  without a paid AI service.
+- **ReportLab** generates PDF reports directly in the application.
+
+### Architecture diagram
+
+```mermaid
+flowchart LR
+    Browser["Browser UI<br/>Jinja, HTML, CSS, Chart.js"] -->|Forms and pages| Flask["Flask app factory<br/>feature blueprints"]
+    Client["API client"] -->|JSON + session or bearer token| Flask
+    Flask --> Auth["Authentication, roles<br/>and CSRF"]
+    Flask --> Domain["Sensor validation<br/>predictions and automation"]
+    Domain --> ORM["SQLAlchemy models"]
+    ORM --> SQLite[("SQLite database")]
+    Domain --> ML["scikit-learn ML engine<br/>health, failure risk, RUL estimate"]
+    ML --> Model[("joblib model file")]
+    Flask --> PDF["ReportLab PDF reports"]
+```
+
+### Database ER diagram
+
+This diagram reflects the foreign keys and relationships in the SQLAlchemy
+models under `app/models/`. A building is optional for an asset; assignment of
+a work order and alert acknowledgment are also optional. Technicians' asset
+access is derived from their assigned work orders rather than a separate
+asset-assignment table.
+
+```mermaid
+erDiagram
+    USERS {
+        int id PK
+        string full_name
+        string email UK
+        string password_hash
+        string role
+        boolean is_active
+    }
+    BUILDINGS {
+        int id PK
+        string building_name
+        string building_code UK
+    }
+    ASSETS {
+        int id PK
+        string asset_code UK
+        string asset_name
+        string asset_type
+        string operating_status
+        int building_id FK
+    }
+    SENSOR_READINGS {
+        int id PK
+        int asset_id FK
+        datetime timestamp
+        float temperature
+        float vibration
+        float pressure
+        float current
+        float power_consumption
+        float operating_hours
+    }
+    PREDICTIONS {
+        int id PK
+        int asset_id FK
+        string prediction_type
+        float predicted_value
+        json input_features
+    }
+    ALERTS {
+        int id PK
+        int asset_id FK
+        int acknowledged_by_id FK
+        string severity
+        string status
+    }
+    ALERT_OCCURRENCES {
+        int id PK
+        int alert_id FK
+        datetime occurred_at
+        string message
+    }
+    WORK_ORDERS {
+        int id PK
+        int asset_id FK
+        int assigned_to_id FK
+        int created_by_id FK
+        string status
+        string priority
+    }
+    MAINTENANCE_SCHEDULES {
+        int id PK
+        int asset_id FK
+        int created_by_id FK
+        date next_due
+        string frequency
+    }
+
+    BUILDINGS o|--o{ ASSETS : contains
+    ASSETS ||--o{ SENSOR_READINGS : records
+    ASSETS ||--o{ PREDICTIONS : has
+    ASSETS ||--o{ ALERTS : raises
+    ALERTS ||--o{ ALERT_OCCURRENCES : groups
+    USERS o|--o{ ALERTS : acknowledges
+    ASSETS ||--o{ WORK_ORDERS : receives
+    USERS o|--o{ WORK_ORDERS : assigned_to
+    USERS ||--o{ WORK_ORDERS : created_by
+    ASSETS ||--o{ MAINTENANCE_SCHEDULES : schedules
+    USERS ||--o{ MAINTENANCE_SCHEDULES : created_by
+```
 
 ## Installation and secure configuration
 
@@ -97,6 +221,23 @@ new credentials are printed once in the command output. Save them securely.
 It adds a demonstration building, healthy/warning/critical assets and sensor
 readings, plus an example critical alert and assigned work order. It does not
 alter existing accounts, reset data or overwrite a database.
+
+The reserved demo login identifiers are:
+
+| Role | Demo email |
+|---|---|
+| Admin | `demo-admin@example.invalid` |
+| Maintenance Manager | `demo-manager@example.invalid` |
+| Technician | `demo-technician@example.invalid` |
+
+For a fresh, isolated reviewer database, set `DATABASE_URL` in the local `.env`
+to a new SQLite filename (for example `sqlite:///assetguard-review.db`), then
+run `init-db` and `seed-demo` as above. The seed command prints a random
+password for each account it creates; it does not print or reset passwords for
+accounts that already exist. Store the generated values privately. If a
+generated password is lost, use a fresh disposable demo database rather than
+resetting or deleting an existing development database. The example emails
+above are identifiers only, not usable credentials.
 
 The web `/auth/setup-admin` route is also one-time and requires a separately
 configured `ADMIN_SETUP_KEY`; it is unavailable when that key is unset. Do not
@@ -217,6 +358,30 @@ Tests use in-memory SQLite and do not modify the development database:
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q --tb=short
 ```
+
+Recorded full-suite result: **167 passed** (43 deprecation warnings), run with
+`.\venv\Scripts\python.exe -m pytest -q --tb=short`. That result reflects the
+test run performed before the current documentation-only update; the suite was
+not rerun for this README change.
+
+## Assumptions and known limitations
+
+- Sensor plausibility limits are broad defaults, not certified operating limits;
+  operators should configure ranges from equipment documentation.
+- Sensor readings more than 24 hours old are rejected by ingestion. Missing
+  individual measurements and insufficient history are supported, but reduce
+  what can be predicted.
+- The included model's fallback evaluation data is synthetic. Synthetic test
+  accuracy is not evidence of field accuracy; validating it requires
+  representative, correctly labeled equipment data.
+- RUL is a simple probability-based heuristic because the project has no
+  equipment lifetime/failure-duration labels. It is an estimate, not a
+  maintenance guarantee.
+- Demo readings and credentials are for isolated demonstration only. Do not
+  expose demo accounts or the development server in production.
+- SQLite is the default local store. The documented `init-db` command creates
+  missing tables but does not migrate existing table columns; use a backed-up,
+  dedicated database when testing schema changes.
 
 ## Troubleshooting and known limitations
 
